@@ -192,8 +192,7 @@ function scene(s,me,k){const vip=s.vip==pid,q=qt(s.q||''),body=document.body;bod
   main.innerHTML=`<section class="result-banner champion"><span class=trophy aria-hidden=true>🏆</span><div><p class=kicker>${winners.length==1?'Game champion':'Joint champions'}</p><h1>${names(winners)}</h1><p>${winners[0].score.toLocaleString()} points${winners.length>1?' each · Tied for first':''}</p></div></section>
   <div class="${mostFooled?'result-grid':'result-stack'}">${leaderboard(s.players)}
   ${mostFooled?`<section class=award><p class=kicker>Best bluff${bluffers.length>1?' · Tie':''}</p><h2>${names(bluffers)}</h2><p>Earned ${mostFooled} ${mostFooled==1?'vote':'votes'} on their lies${bluffers.length>1?' each':''}.</p></section>`:''}</div>
-  <div class=two>${fresh?vip?'<button class=btn data-a=rematch>Play again</button>':'<p class=wait>Waiting for the host to start a rematch.</p>':'<p class=wait>You’ve played every question in this room.</p>'}
-  <button class="btn secondary" data-a=again>Back to start</button></div>`;
+  <div class=two>${fresh?vip?'<button class=btn data-a=rematch>Back to start</button>':'<p class=wait>Waiting for the host to take everyone back to the lobby.</p>':'<p class=wait>You’ve played every question in this room.</p>'}</div>`;
  }
  if(body.classList.contains('results'))window.scrollTo(0,0);
 }
@@ -210,7 +209,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.matches('[data
  else if(a=='lie'){const r=await api('lie',{code,pid,text:$('li').value});if(r.err)return err(r.err);A.pop()}
  else if(a=='vote'){const r=await api('vote',{code,pid,opt:+v});if(r.err)return err(r.err);A.ding();vib(40);document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x==b)x.classList.add('me')})}
  else if(a=='leave'){if(confirm('Leave this game?')){await api('leave',{code,pid});clearInterval(pollTimer);sessionStorage.clear();pid=code=null;A.stop();home('start');toast('You left the game.')}}
- else if(a=='again'){sessionStorage.clear();location.href='/'}});
+});
 document.addEventListener('keydown',e=>{const g=e.target.dataset&&e.target.dataset.go;if(g&&e.key=='Enter')$(g).click()});
 setInterval(()=>{const t=$('timer'),tb=$('tb');if(!S||!/write|vote/.test(S.phase)||!S.end){t.style.visibility='hidden';tb.style.display='none';return}
  const ms=Math.max(0,S.end-(Date.now()+off)),r=Math.ceil(ms/1000),w=S.phase=='write';t.style.visibility='visible';tb.style.display='block';t.textContent=r;t.classList.toggle('hot',r<=10);
