@@ -82,7 +82,7 @@ body.results{--ink:#252145;--muted:#605b75;background-color:#262144;background-i
 @keyframes fall{to{transform:translate(var(--drift),110vh) rotate(var(--spin))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id=app>
-<header><span class=logo>Big Fat Lie</span><button class=sq id=mu data-a=mute>Sound on</button><span class=sq id=timer style=visibility:hidden></span></header>
+<header><span class=logo>Big Fat Lie</span><button class=sq id=mu data-a=mute>Sound on</button><button class=sq id=lv data-a=leave style=display:none>Leave</button><span class=sq id=timer style=visibility:hidden></span></header>
 <div id=tb style=display:none><i></i></div><div id=prog></div><main id=main></main></div><div id=toast role=status></div>
 <script src=/audio.js></script><script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -126,14 +126,14 @@ function leaderboard(players,gain){
  }).join('');
  return `<section class=panel><h2 id=board-title>${title}</h2><table class=board aria-labelledby=board-title><thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
-function home(v){document.body.classList.remove('results');const inv=new URLSearchParams(location.search).get('c');v=v||(inv?'join':'start');S=null;last='';
+function home(v){document.body.classList.remove('results');const inv=new URLSearchParams(location.search).get('c');v=v||(inv?'join':'start');S=null;last='';$('lv').style.display='none';
  $('prog').innerHTML='';
  if(v=='start')main.innerHTML=`<div class="box hero"><h1>Fool your friends with fake facts.</h1><p>Everyone invents a believable lie for a strange true question. Spot the real answer and don't get fooled.</p></div><div class=two><button class="btn blue" data-a=host>Host a game</button><button class=btn data-a=join>Join a game</button></div>`;
  else{const h=v=='host';main.innerHTML=`<div class=box><h2>${h?'Host a game':inv?'Join room '+esc(inv.toUpperCase()):'Join a game'}</h2><label>Your name<input id=nm maxlength=14 autocomplete=off data-go=ok></label>${h||inv?'':'<label>Room code<input id=cd maxlength=4 autocapitalize=characters autocomplete=off data-go=ok></label>'}<p class=err id=er></p><button class="btn blue" id=ok data-a=${h?'create':'enter'}>${h?'Create room':'Join game'}</button>${inv?'':'<button class=btn data-a=back>Back</button>'}</div>`;$('nm').focus()}}
 let pollTimer;
 function connect(){clearInterval(pollTimer);const poll=async()=>{try{const r=await fetch(`/api/state?code=${code}&pid=${pid}`);if(r.status==404){clearInterval(pollTimer);sessionStorage.clear();pid=code=null;A.stop();home('start');toast('That game is no longer running.');return}if(r.ok)on(await r.json())}catch(_){}};window.pollNow=poll;poll();pollTimer=setInterval(poll,1000)}
 const lockedIn=t=>`<div class=box><h2>${t}</h2><p>Waiting on the others.</p></div>`;
-function on(s){S=s;off=s.now-Date.now();const me=s.players.find(p=>p.id==pid);
+function on(s){S=s;$('lv').style.display='';off=s.now-Date.now();const me=s.players.find(p=>p.id==pid);
  if(!me){sessionStorage.clear();pid=0;return home('start')}
  $('prog').innerHTML=s.i>=0&&s.phase!='final'?Array.from({length:s.n},(_,j)=>`<i class="${j<s.i?'f':j==s.i?'c':''}"></i>`).join(''):'';
  if($('chips'))$('chips').innerHTML=chips(s);
@@ -197,6 +197,7 @@ document.addEventListener('click',async e=>{const t=e.target;if(t.matches('[data
  else if(a=='next'||a=='rematch'){const r=await api(a,{code,pid});if(r.err)err(r.err)}
  else if(a=='lie'){const r=await api('lie',{code,pid,text:$('li').value});if(r.err)return err(r.err);A.pop()}
  else if(a=='vote'){const r=await api('vote',{code,pid,opt:+v});if(r.err)return err(r.err);A.ding();vib(40);document.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x==b)x.classList.add('me')})}
+ else if(a=='leave'){if(confirm('Leave this game?')){await api('leave',{code,pid});clearInterval(pollTimer);sessionStorage.clear();pid=code=null;A.stop();home('start');toast('You left the game.')}}
  else if(a=='again'){sessionStorage.clear();location.href='/'}});
 document.addEventListener('keydown',e=>{const g=e.target.dataset&&e.target.dataset.go;if(g&&e.key=='Enter')$(g).click()});
 setInterval(()=>{const t=$('timer'),tb=$('tb');if(!S||!/write|vote/.test(S.phase)||!S.end){t.style.visibility='hidden';tb.style.display='none';return}
