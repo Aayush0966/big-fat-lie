@@ -1,20 +1,20 @@
 // Each prompt has an answer followed by four house lies for smaller groups.
 const categories = [
   {
-    id: 'movies', n: 'Movies & TV', d: 'Blockbusters and binge watches.',
+    id: 'movies', n: 'Movies & TV', d: 'Blockbusters, binge watches and behind-the-scenes chaos.',
     questions: [
       ['In Shrek, the kingdom ruled by Lord Farquaad is called ______.', 'Duloc', 'Far Far Away', 'Neverland', 'Swampington', 'Dragonshire'],
+      ['In Titanic, the real reason Jack died is that Rose would not share the ______.', 'door', 'raft', 'lifeboat', 'plank', 'floating debris'],
       ['The coffee shop in Friends is called ______.', 'Central Perk', 'NYC Roast', 'The Daily Grind', 'Java Junction', 'Manhattan Mugs'],
+      ['In the movie Jaws, the shark was nicknamed ______ by the crew.', 'Bruce', 'Jaws', 'Chomper', 'Steven', 'Big Blue'],
+      ['The first movie ever shown in a cinema was about a ______ arriving at a station.', 'train', 'horse', 'ship', 'carriage', 'balloon'],
+      ['The most profitable movie of all time, adjusted for inflation, is ______.', 'Gone with the Wind', 'Avatar', 'Titanic', 'Avengers: Endgame', 'Star Wars'],
       ['In Jurassic Park, dinosaur DNA comes from mosquitoes trapped in ______.', 'amber', 'ice', 'tar', 'salt', 'volcanic glass'],
-      ['In Monsters, Inc., the city eventually switches from scream power to ______ power.', 'laughter', 'applause', 'sneezing', 'hiccups', 'dance'],
-      ['In The Hunger Games, Katniss comes from District ______.', '12', '7', '13', '10', '4'],
-      ['The pizza delivery driver in Toy Story works for ______.', 'Pizza Planet', 'Pizza Palace', 'Rocket Pizza', 'Planet Pepperoni', 'Pizzasaurus'],
-      ['In The Lion King, the name of Simba’s father is ______.', 'Mufasa', 'Scar', 'Timon', 'Rafiki', 'Kovu'],
-      ['In Frozen, the name of the reindeer who hangs out with Kristoff is ______.', 'Sven', 'Olaf', 'Hans', 'Nils', 'Bjørn'],
       ['The pink house in the 2023 Barbie movie is called the ______.', 'Dreamhouse', 'Barbie Palace', 'Pink Penthouse', 'Malibu Mansion', 'Plastic Palace'],
-      ['In the Harry Potter films, Harry’s snowy owl is named ______.', 'Hedwig', 'Crookshanks', 'Fawkes', 'Scabbers', 'Snowdrop'],
       ['In Finding Nemo, Dory can speak ______.', 'whale', 'dolphin', 'shark', 'turtle', 'octopus'],
-      ['In SpongeBob SquarePants, Plankton runs a restaurant called the ______.', 'Chum Bucket', 'Salty Spitoon', 'Krusty Krab', 'Flying Dutchman', 'Coral Café']
+      ['In Monsters, Inc., the city eventually switches from scream power to ______ power.', 'laughter', 'applause', 'sneezing', 'hiccups', 'dance'],
+      ['In the Harry Potter films, Harry’s snowy owl is named ______.', 'Hedwig', 'Crookshanks', 'Fawkes', 'Scabbers', 'Snowdrop'],
+      ['The actor who played Darth Vader’s body in the original Star Wars was a ______.', 'bodybuilder', 'dancer', 'soldier', 'stuntman', 'weightlifter']
     ]
   },
   {
@@ -28,14 +28,15 @@ const categories = [
       ['In The Legend of Zelda, the hero with the familiar green hat is named ______.', 'Link', 'Zelda', 'Ganondorf', 'Tingle', 'Epona'],
       ['In Animal Crossing, the business owner who sets you up with a house is named ______.', 'Tom Nook', 'K.K. Slider', 'Timmy Nook', 'Mr. Resetti', 'Blathers'],
       ['In Sonic the Hedgehog, Sonic collects gold ______.', 'rings', 'coins', 'stars', 'keys', 'emeralds'],
+      ['The first video game ever made was about ______.', 'tennis', 'war', 'racing', 'space', 'pong'],
+      ['The creator of Mario was originally trying to make a game about ______.', 'Popeye', 'King Kong', 'a plumber he knew', 'a cartoon', 'his pet'],
       ['A classic Tetris piece is made of exactly ______ squares.', 'four', 'three', 'five', 'six', 'eight'],
       ['In Pac-Man, the ghost named Clyde is ______.', 'orange', 'red', 'pink', 'blue', 'green'],
-      ['In Roblox, the virtual currency used to buy avatar items is called ______.', 'Robux', 'V-Bucks', 'Minecoins', 'Gems', 'Robocoins'],
-      ['In the original Super Mario Bros., the power-up that lets Mario throw fireballs is the ______.', 'Fire Flower', 'Super Star', 'Super Mushroom', 'Fire Berry', 'Flame Leaf']
+      ['In Roblox, the virtual currency used to buy avatar items is called ______.', 'Robux', 'V-Bucks', 'Minecoins', 'Gems', 'Robocoins']
     ]
   },
   {
-    id: 'music', n: 'Music', d: 'Big hits and famous performers.',
+    id: 'music', n: 'Music', d: 'Big hits, famous performers and weird music facts.',
     questions: [
       ['Before going solo, Beyoncé sang in ______.', 'Destiny’s Child', 'TLC', 'En Vogue', 'Spice Girls', 'Fifth Harmony'],
       ['The Beatles formed in the English city of ______.', 'Liverpool', 'Manchester', 'London', 'Birmingham', 'Leeds'],
@@ -45,18 +46,17 @@ const categories = [
       ['Adele recorded the theme song for the James Bond film ______.', 'Skyfall', 'Spectre', 'Casino Royale', 'No Time to Die', 'GoldenEye'],
       ['The group behind the hit “Dancing Queen” is ______.', 'ABBA', 'Bee Gees', 'Blondie', 'Boney M.', 'Fleetwood Mac'],
       ['The singer known as the “King of Pop” is ______.', 'Michael Jackson', 'Prince', 'Elvis Presley', 'David Bowie', 'Stevie Wonder'],
-      ['The instrument with 88 keys on a standard full-size model is the ______.', 'piano', 'accordion', 'xylophone', 'organ', 'harpsichord'],
-      ['Rihanna was born on the Caribbean island of ______.', 'Barbados', 'Jamaica', 'Cuba', 'Aruba', 'Saint Lucia'],
       ['“Bad Guy” was a breakout hit for ______.', 'Billie Eilish', 'Dua Lipa', 'Olivia Rodrigo', 'Lorde', 'SZA'],
-      ['The rock band that recorded “Smells Like Teen Spirit” was ______.', 'Nirvana', 'Pearl Jam', 'Green Day', 'Foo Fighters', 'Soundgarden']
+      ['The rock band that recorded “Smells Like Teen Spirit” was ______.', 'Nirvana', 'Pearl Jam', 'Green Day', 'Foo Fighters', 'Soundgarden'],
+      ['The first music video ever played on MTV was “Video Killed the Radio Star” by ______.', 'The Buggles', 'Duran Duran', 'Michael Jackson', 'Madonna', 'Queen'],
+      ['Elvis Presley’s natural hair color was ______.', 'blond', 'brown', 'black', 'red', 'gray']
     ]
   },
   {
-    id: 'food', n: 'Food & Drink', d: 'Snack-aisle staples and favorite dishes.',
+    id: 'food', n: 'Food & Drink', d: 'Snack-aisle staples, favorite dishes and food that lies to you.',
     questions: [
       ['The main ingredient in guacamole is ______.', 'avocado', 'green tomato', 'cucumber', 'green pepper', 'zucchini'],
       ['The beans that give chocolate its flavor are ______ beans.', 'cacao', 'coffee', 'vanilla', 'carob', 'tonka'],
-      ['The beans used to make tofu are ______.', 'soybeans', 'black beans', 'chickpeas', 'lima beans', 'mung beans'],
       ['The fruit on a classic Hawaiian pizza is ______.', 'pineapple', 'mango', 'peach', 'banana', 'papaya'],
       ['Popcorn kernels burst open when water inside them turns into ______.', 'steam', 'sugar', 'oil', 'starch', 'carbon dioxide'],
       ['The cookie with a creamy filling that comes in Double Stuf is ______.', 'Oreo', 'Chips Ahoy', 'Nutter Butter', 'Lotus Biscoff', 'Teddy Grahams'],
@@ -64,8 +64,9 @@ const categories = [
       ['The nut blended with cocoa in Nutella is the ______.', 'hazelnut', 'almond', 'walnut', 'cashew', 'pecan'],
       ['The strong spice made from the red threads of a crocus flower is ______.', 'saffron', 'paprika', 'cumin', 'cayenne', 'sumac'],
       ['Maple syrup starts as ______ collected from a maple tree.', 'sap', 'nectar', 'resin', 'seeds', 'pollen'],
-      ['The fruit dried to make a prune is a ______.', 'plum', 'fig', 'grape', 'date', 'peach'],
-      ['The coffee drink named after the Italian word for “stained” or “marked” is the ______.', 'macchiato', 'cappuccino', 'latte', 'ristretto', 'americano']
+      ['The inventor of the Pringles can is buried in a ______.', 'Pringles can', 'coffin', 'urn', 'mausoleum', 'garden'],
+      ['The first product to have a barcode scanned was a pack of ______.', 'gum', 'cigarettes', 'cereal', 'soda', 'candy'],
+      ['The hottest chili in the world is the ______.', 'Carolina Reaper', 'Ghost Pepper', 'Habanero', 'Scotch Bonnet', 'Jalapeño']
     ]
   },
   {
@@ -82,7 +83,7 @@ const categories = [
       ['In baseball, a home run with all three bases occupied is called a ______.', 'grand slam', 'hat trick', 'full house', 'clean sweep', 'triple play'],
       ['The NBA team that Michael Jordan won six championships with was the ______.', 'Chicago Bulls', 'Los Angeles Lakers', 'Boston Celtics', 'New York Knicks', 'Detroit Pistons'],
       ['The surface Wimbledon’s main tennis courts are played on is ______.', 'grass', 'clay', 'concrete', 'carpet', 'rubber'],
-      ['A standard indoor volleyball team has ______ players on court at once.', 'six', 'four', 'five', 'seven', 'eight']
+      ['The inventor of the high five was a ______ player.', 'baseball', 'basketball', 'football', 'volleyball', 'hockey']
     ]
   },
   {
@@ -99,7 +100,58 @@ const categories = [
       ['Light from the Sun takes about ______ minutes to reach Earth.', '8', '2', '4', '15', '30'],
       ['The first person to walk on the Moon was ______.', 'Neil Armstrong', 'Buzz Aldrin', 'Michael Collins', 'Yuri Gagarin', 'John Glenn'],
       ['The dwarf planet once taught as the ninth planet is ______.', 'Pluto', 'Ceres', 'Eris', 'Haumea', 'Makemake'],
-      ['The galaxy that contains our solar system is the ______.', 'Milky Way', 'Andromeda Galaxy', 'Whirlpool Galaxy', 'Sombrero Galaxy', 'Triangulum Galaxy']
+      ['A group of flamingos is called a ______.', 'flamboyance', 'flock', 'pride', 'murder', 'parliament']
+    ]
+  },
+  {
+    id: 'taboo', n: 'Taboo & Awkward', d: 'Embarrassing, gross and things nobody admits to.',
+    questions: [
+      ['The average person farts about ______ times a day.', '14', '5', '25', '3', '40'],
+      ['The average person swallows about ______ spiders in their sleep each year.', 'zero', 'eight', 'three', 'twelve', 'twenty'],
+      ['The most common password in the world is ______.', '123456', 'password', 'qwerty', 'letmein', 'admin'],
+      ['The most common lie on dating apps is about ______.', 'height', 'age', 'job', 'photos', 'income'],
+      ['The reason we say “bless you” after a sneeze is because people once believed a sneeze could ______.', 'expel your soul', 'spread plague', 'stop your heart', 'summon demons', 'cause death'],
+      ['In Victorian times, people took photos with their dead relatives and called it ______ photography.', 'post-mortem', 'memorial', 'spirit', 'mourning', 'ghost'],
+      ['The average person will spend about ______ of their life on the toilet.', 'six months', 'one month', 'two years', 'three weeks', 'one year'],
+      ['The first thing most people do after waking up is check their ______.', 'phone', 'alarm', 'partner', 'mirror', 'fridge'],
+      ['In Japan, it is considered rude to ______ while walking.', 'eat', 'talk on the phone', 'drink', 'smoke', 'listen to music'],
+      ['The country where it is illegal to chew gum is ______.', 'Singapore', 'Japan', 'China', 'South Korea', 'Thailand'],
+      ['The average person has about ______ dreams per night.', 'four', 'one', 'two', 'seven', 'ten'],
+      ['The average person checks their phone about ______ times a day.', '96', '20', '50', '150', '10']
+    ]
+  },
+  {
+    id: 'history', n: 'History’s Messy Bits', d: 'Scandals, disasters and the past being weirder than you think.',
+    questions: [
+      ['The Roman emperor Caligula once tried to make his ______ a senator.', 'horse', 'dog', 'slave', 'cook', 'cat'],
+      ['Napoleon was once attacked by a horde of ______.', 'rabbits', 'dogs', 'bees', 'geese', 'cats'],
+      ['The Great Fire of London in 1666 started in a ______.', 'bakery', 'tavern', 'church', 'stable', 'market'],
+      ['Cleopatra lived closer in time to the invention of the ______ than to the building of the Great Pyramid.', 'iPhone', 'printing press', 'steam engine', 'television', 'airplane'],
+      ['The first person to survive going over Niagara Falls in a barrel was a ______.', 'schoolteacher', 'sailor', 'circus performer', 'soldier', 'blacksmith'],
+      ['In the 1800s, doctors prescribed ______ as a cure for a cough.', 'heroin', 'whiskey', 'opium', 'cocaine', 'tobacco'],
+      ['The shortest war in history lasted about ______.', '38 minutes', 'one day', 'three hours', 'two days', 'one week'],
+      ['Albert Einstein was offered the presidency of ______.', 'Israel', 'Germany', 'Switzerland', 'Austria', 'the United States'],
+      ['The ancient Romans used ______ as mouthwash.', 'urine', 'wine', 'vinegar', 'salt water', 'olive oil'],
+      ['The first oranges weren’t actually ______.', 'orange', 'sweet', 'round', 'seedless', 'edible'],
+      ['In the 1600s, tulip bulbs in Holland were worth more than ______.', 'a house', 'gold', 'a ship', 'a horse', 'a year’s wages'],
+      ['The Great Wall of China was held together with ______.', 'sticky rice', 'mud', 'egg whites', 'clay', 'honey']
+    ]
+  },
+  {
+    id: 'controversial', n: 'Hot Takes & Controversial', d: 'Debates, myths and facts that start arguments.',
+    questions: [
+      ['The pineapple on pizza debate started because a ______ invented it.', 'Greek immigrant in Canada', 'Italian chef', 'Hawaiian farmer', 'American soldier', 'Swedish cook'],
+      ['The song “Happy Birthday” was under copyright until ______.', '2016', '1998', '2005', '2010', '2020'],
+      ['The most stolen food in the world is ______.', 'cheese', 'chocolate', 'bread', 'meat', 'coffee'],
+      ['The word “robot” comes from a Czech word meaning ______.', 'forced labor', 'machine', 'servant', 'metal man', 'worker'],
+      ['The Eiffel Tower grows about ______ taller in summer.', '15 cm', '1 cm', '50 cm', '5 cm', '30 cm'],
+      ['The inventor of the World Wide Web gave it away for ______.', 'free', 'one dollar', 'a patent', 'a Nobel Prize', 'a university'],
+      ['The first item ever sold on eBay was a broken ______.', 'laser pointer', 'toaster', 'lamp', 'radio', 'computer mouse'],
+      ['Cereal was invented to stop people from ______.', 'masturbating', 'overeating', 'drinking', 'smoking', 'sleeping in'],
+      ['The company that makes the most tires in the world is actually ______.', 'Lego', 'Michelin', 'Goodyear', 'Bridgestone', 'Pirelli'],
+      ['The country that eats the most chocolate per person is ______.', 'Switzerland', 'Belgium', 'Germany', 'the United States', 'the United Kingdom'],
+      ['The first computer bug was an actual ______.', 'moth', 'beetle', 'ant', 'fly', 'spider'],
+      ['The dot over the letter “i” is called a ______.', 'tittle', 'point', 'dot', 'accent', 'mark']
     ]
   }
 ];
