@@ -153,6 +153,57 @@ const categories = [
       ['The first computer bug was an actual ______.', 'moth', 'beetle', 'ant', 'fly', 'spider'],
       ['The dot over the letter “i” is called a ______.', 'tittle', 'point', 'dot', 'accent', 'mark']
     ]
+  },
+  {
+    id: 'hitler', n: 'Hitler', d: 'The dictator’s weird, dark and strangely normal life.',
+    questions: [
+      ['Hitler was rejected from art school ______ times.', 'twice', 'once', 'three times', 'five times', 'never'],
+      ['Hitler was named Time Magazine’s Man of the Year in ______.', '1938', '1933', '1939', '1941', '1945'],
+      ['Hitler’s dog was named ______.', 'Blondi', 'Rex', 'Wolf', 'Max', 'Bruno'],
+      ['Hitler was nominated for the Nobel Peace Prize in ______.', '1939', '1933', '1935', '1941', '1938'],
+      ['Hitler’s favorite movie was ______.', 'King Kong', 'Snow White', 'Gone with the Wind', 'Triumph of the Will', 'Metropolis'],
+      ['Hitler was born with the surname ______.', 'Schicklgruber', 'Hitler', 'Hiedler', 'Braun', 'Goebbels'],
+      ['Hitler trimmed his mustache to a toothbrush style so it would fit under a ______.', 'gas mask', 'helmet', 'uniform collar', 'microphone', 'cap'],
+      ['As a child, Hitler wanted to become a ______.', 'priest', 'artist', 'soldier', 'teacher', 'architect'],
+      ['Hitler’s nephew fought against him in the ______.', 'US Navy', 'British Army', 'French Resistance', 'Soviet Army', 'Canadian Air Force'],
+      ['Hitler was a ______.', 'vegetarian', 'vegan', 'meat lover', 'pescatarian', 'carnivore'],
+      ['Hitler’s first job was as a ______.', 'postcard painter', 'construction worker', 'soldier', 'clerk', 'baker'],
+      ['The bunker where Hitler died was under the ______ in Berlin.', 'Reich Chancellery', 'Reichstag', 'Brandenburg Gate', 'Olympic Stadium', 'Central Station']
+    ]
+  },
+  {
+    id: 'memes', n: 'Memes', d: 'The internet’s greatest hits, explained.',
+    questions: [
+      ['The “Distracted Boyfriend” meme started as a stock photo taken in ______.', 'Spain', 'Italy', 'France', 'Brazil', 'Mexico'],
+      ['The “This Is Fine” dog comes from the webcomic ______.', 'Gunshow', 'Cyanide & Happiness', 'xkcd', 'The Oatmeal', 'Saturday Morning Breakfast Cereal'],
+      ['The “Woman Yelling at a Cat” meme combines a Real Housewives star and a cat sitting at a ______.', 'dinner table', 'bar', 'couch', 'desk', 'bed'],
+      ['The “Drake Hotline Bling” meme comes from a music video for the song ______.', 'Hotline Bling', 'God’s Plan', 'One Dance', 'Controlla', 'In My Feelings'],
+      ['The “Bernie Sanders mittens” meme is from the 2021 US presidential ______.', 'inauguration', 'election', 'debate', 'rally', 'parade'],
+      ['The “GigaChad” meme is based on a photo of a Russian ______.', 'model', 'bodybuilder', 'soldier', 'actor', 'athlete'],
+      ['The “Rickroll” meme tricks people into watching a video of ______.', 'Rick Astley', 'Rick Ross', 'Ricky Martin', 'Rick Springfield', 'Richard Marx'],
+      ['The “Success Kid” meme is a baby at the beach making a ______.', 'fist', 'peace sign', 'thumbs up', 'wave', 'heart'],
+      ['The “Grumpy Cat” was actually named ______.', 'Tardar Sauce', 'Grumpy', 'Sourpuss', 'Mittens', 'Tartar'],
+      ['The “Hide the Pain Harold” meme is a stock photo model from ______.', 'Hungary', 'Poland', 'Russia', 'Germany', 'Czech Republic'],
+      ['The “Two Buttons” meme is also called the ______ meme.', 'Sweating Jordan Peele', 'Drake', 'Distracted Boyfriend', 'Change My Mind', 'Expanding Brain'],
+      ['The “Is This a Pigeon?” meme comes from an anime called ______.', 'The Brave Fighter of Sun Fighbird', 'Pokémon', 'Naruto', 'Dragon Ball Z', 'One Piece']
+    ]
+  },
+  {
+    id: 'unbelievable', n: 'Feels Wrong But True', d: 'Unbelievable things that actually happened.',
+    questions: [
+      ['In 1518, people in Strasbourg danced for days until they died of ______.', 'exhaustion', 'a plague', 'poison', 'a curse', 'starvation'],
+      ['The Great Molasses Flood of 1919 killed 21 people in ______.', 'Boston', 'New York', 'Chicago', 'London', 'Philadelphia'],
+      ['In 1858, London was hit by the “Great Stink” because the River Thames smelled of ______.', 'sewage', 'dead fish', 'chemicals', 'rotting food', 'sulfur'],
+      ['The Eiffel Tower was originally meant to be a temporary structure for the ______.', 'World’s Fair', 'Olympics', 'a king’s birthday', 'a war memorial', 'a trade show'],
+      ['In 1917, the Halifax Explosion was caused by two ships colliding, one carrying ______.', 'explosives', 'oil', 'coal', 'ammunition', 'gasoline'],
+      ['The first person to be killed by a robot was a ______ worker in 1979.', 'factory', 'warehouse', 'construction', 'farm', 'mine'],
+      ['The US government once banned sliced bread for ______.', 'a few months', 'a year', 'a decade', 'a week', 'five years'],
+      ['In 1962, a laughing epidemic in Tanzania lasted for ______.', '18 months', 'a week', 'a month', 'six months', 'three years'],
+      ['The first traffic light was installed in London in 1868 and it ______.', 'exploded', 'was stolen', 'melted', 'was ignored', 'fell over'],
+      ['In 1908, a massive explosion in Siberia flattened 80 million trees and was caused by a ______.', 'meteor', 'volcano', 'bomb', 'earthquake', 'gas leak'],
+      ['The “Great Emu War” was fought by Australia against ______.', 'emus', 'rabbits', 'kangaroos', 'dingoes', 'locusts'],
+      ['In 2013, a man in Florida was eaten by a ______ that opened under his bedroom.', 'sinkhole', 'alligator', 'python', 'crocodile', 'shark']
+    ]
   }
 ];
 

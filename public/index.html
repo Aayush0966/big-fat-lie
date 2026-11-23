@@ -59,7 +59,7 @@ body.results{--ink:#252145;--muted:#605b75;background-color:#262144;background-i
 .answer-face h2,.picks{animation:answer-in .24s ease-out}
 .picks{padding:18px;display:grid;justify-items:center;gap:10px}.voter-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .voter-name{border-radius:99px;padding:3px 10px;background:#eee8f4;overflow-wrap:anywhere}
-.verdict{background:#ebc8fc;padding:10px 16px;font-weight:700;overflow-wrap:anywhere}.verdict.correct{background:#adf0ce}
+.verdict{font-size:clamp(1.35rem,5vw,2.1rem);font-weight:900;line-height:1.15;padding:14px 24px;border-radius:14px;background:#ffd9de;color:#a1122a;box-shadow:0 4px 0 #141028;overflow-wrap:anywhere;animation:pop .25s ease-out}.verdict.correct{background:#adf0ce;color:#0a6b3a}.verdict.house{background:#e3d7fb;color:#4b2a85}
 .round-board{width:min(100%,460px);margin:auto;display:grid;gap:14px}.round-board .panel{padding:18px}.round-board .board td{padding-block:5px}
 .round-board .kicker{text-align:center;color:#ffdc75}
 @keyframes answer-in{from{opacity:0;transform:translateY(7px)}}
@@ -163,10 +163,13 @@ function scene(s,me,k){const vip=s.vip==pid,q=qt(s.q||''),body=document.body;bod
      <section class=answer-card aria-live=polite><div class=answer-face><p class=kicker>Answer ${R.index+1} of ${R.count}</p><h2>${esc(R.text)}</h2></div><div id=picks data-answer="${R.index}"></div></section></div>`;
    }
    if(R.picks){
-    const x=R.picks;
-    $('picks').innerHTML=`<div class=picks><p class=kicker>${x.voters.length?'Picked by':'Nobody picked this'}</p>
-     ${x.voters.length?`<div class=voter-list>${x.voters.map(v=>`<b class=voter-name><i class=player-dot style="--c:${v.color}"></i>${esc(v.name)}</b>`).join('')}</div>`:''}</div>
-     <p class="verdict ${x.truth?'correct':''}">${x.truth?'The truth!':esc(x.by||'The house')+'’s lie!'}</p>`;
+    const x=R.picks,chips=x.voters.length?`<div class=voter-list>${x.voters.map(v=>`<b class=voter-name><i class=player-dot style="--c:${v.color}"></i>${esc(v.name)}</b>`).join('')}</div>`:'';
+    const note=x.truth
+     ?(x.voters.length?`<p class=kicker>Got it right · +${(500*s.m).toLocaleString()} each</p>${chips}`:`<p class=kicker>Nobody found the truth</p>`)
+     :x.by
+      ?(x.voters.length?`<p class=kicker>Fooled · ${esc(x.by)} earns +${(x.voters.length*250*s.m).toLocaleString()}</p>${chips}`:`<p class=kicker>Nobody fell for it</p>`)
+      :(x.voters.length?`<p class=kicker>Fooled by a decoy · no points</p>${chips}`:`<p class=kicker>Nobody fell for it</p>`);
+    $('picks').innerHTML=`<div class=picks><p class="verdict ${x.truth?'correct':x.by?'lie':'house'}">${x.truth?'✓ The truth!':x.by?`✗ ${esc(x.by)}’s lie!`:'✗ A house lie!'}</p>${note}</div>`;
     x.truth?A.truth():A.stamp();
    }else A.pop();
   }
