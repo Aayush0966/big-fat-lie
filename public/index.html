@@ -86,7 +86,7 @@ body.results{--ink:#252145;--muted:#605b75;background-color:#262144;background-i
 <div id=tb style=display:none><i></i></div><div id=prog></div><main id=main></main></div><div id=toast role=status></div>
 <script src=/audio.js></script><script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const api=(a,b)=>fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({err:'Cannot reach the game server.'}));
+const api=(a,b)=>fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).then(r=>{if(window.pollNow)setTimeout(window.pollNow,60);return r}).catch(()=>({err:'Cannot reach the game server.'}));
 const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const qt=q=>esc(q).replace('______','_____'),vib=n=>navigator.vibrate&&navigator.vibrate(n),main=$('main');
 let pid=sessionStorage.pid,code=sessionStorage.code,S,off=0,last='',lr=-1,seen=new Set(),tt;
@@ -130,8 +130,8 @@ function home(v){document.body.classList.remove('results');const inv=new URLSear
  $('prog').innerHTML='';
  if(v=='start')main.innerHTML=`<div class="box hero"><h1>Fool your friends with fake facts.</h1><p>Everyone invents a believable lie for a strange true question. Spot the real answer and don't get fooled.</p></div><div class=two><button class="btn blue" data-a=host>Host a game</button><button class=btn data-a=join>Join a game</button></div>`;
  else{const h=v=='host';main.innerHTML=`<div class=box><h2>${h?'Host a game':inv?'Join room '+esc(inv.toUpperCase()):'Join a game'}</h2><label>Your name<input id=nm maxlength=14 autocomplete=off data-go=ok></label>${h||inv?'':'<label>Room code<input id=cd maxlength=4 autocapitalize=characters autocomplete=off data-go=ok></label>'}<p class=err id=er></p><button class="btn blue" id=ok data-a=${h?'create':'enter'}>${h?'Create room':'Join game'}</button>${inv?'':'<button class=btn data-a=back>Back</button>'}</div>`;$('nm').focus()}}
-function connect(){const es=new EventSource(`/events?code=${code}&pid=${pid}`);es.onmessage=e=>on(JSON.parse(e.data));
- es.onerror=()=>{if(es.readyState==2){sessionStorage.clear();pid=code=null;A.stop();home('start');toast('That game is no longer running.')}}}
+let pollTimer;
+function connect(){clearInterval(pollTimer);const poll=async()=>{try{const r=await fetch(`/api/state?code=${code}&pid=${pid}`);if(r.status==404){clearInterval(pollTimer);sessionStorage.clear();pid=code=null;A.stop();home('start');toast('That game is no longer running.');return}if(r.ok)on(await r.json())}catch(_){}};window.pollNow=poll;poll();pollTimer=setInterval(poll,1000)}
 const lockedIn=t=>`<div class=box><h2>${t}</h2><p>Waiting on the others.</p></div>`;
 function on(s){S=s;off=s.now-Date.now();const me=s.players.find(p=>p.id==pid);
  if(!me){sessionStorage.clear();pid=0;return home('start')}

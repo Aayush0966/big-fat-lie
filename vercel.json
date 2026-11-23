@@ -1,0 +1,1 @@
+{"rewrites":[{"destination":"/api/game?action=state","source":"/api/state"},{"destination":"/api/game?action=:action","source":"/api/:action"}]}
