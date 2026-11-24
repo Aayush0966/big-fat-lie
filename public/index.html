@@ -1,4 +1,5 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Big Fat Lie</title>
+<link rel=icon href=big-fat-lie-icon.png><meta property=og:title content="Big Fat Lie"><meta property=og:description content="Everyone writes a fake answer. Spot the real one, fool the room, win the night."><meta property=og:image content="https://big-fat-lie-wine.vercel.app/big-fat-lie-icon.png">
 <link rel=preconnect href=https://fonts.googleapis.com><link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@500;700&display=swap" rel=stylesheet>
 <style>
 :root{--k:#000;--bg:#ffc93c;--blue:#3a6bff;--red:#ff4a3d;--grn:#00c48c;--pink:#ff9ec7}
@@ -15,7 +16,7 @@ button.sq{font:700 .9rem 'DM Sans';cursor:pointer}button.sq.off{background:#ddd;
 #prog{display:flex;gap:6px}#prog i{flex:1;height:12px;border:3px solid var(--k);background:#fff;border-radius:6px}#prog .f{background:var(--k)}#prog .c{background:var(--blue)}
 main{display:flex;flex-direction:column;gap:20px}
 .box{background:#fff;border:3px solid var(--k);box-shadow:8px 8px 0 var(--k);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
-.q{background:var(--blue);color:#fff}.qt{font-size:1.6rem}.hero h1{font-size:2.5rem}.note{font-size:.92rem;opacity:.75}.wait{text-align:center;font-weight:700}
+.q{background:var(--blue);color:#fff}.qt{font-size:1.6rem}.hero h1{font-size:2.5rem}.mascot{width:100%;max-width:280px;display:block;margin:0 auto 14px;border:3px solid var(--k);border-radius:14px;box-shadow:4px 4px 0 var(--k)}.note{font-size:.92rem;opacity:.75}.wait{text-align:center;font-weight:700}
 label{display:grid;gap:8px;font-weight:700}
 input{width:100%;font:700 1.15rem 'DM Sans',system-ui;padding:.7em .9em;border:3px solid var(--k);border-radius:10px;background:#fff;box-shadow:4px 4px 0 var(--k)}
 input:focus{outline:0;background:#fff3c4}
@@ -136,7 +137,7 @@ function leaderboard(players,gain){
 }
 function home(v){document.body.classList.remove('results');const inv=new URLSearchParams(location.search).get('c');v=v||(inv?'join':'start');S=null;last='';$('lv').style.display='none';
  $('prog').innerHTML='';
- if(v=='start')main.innerHTML=`<div class="box hero"><h1>Fool your friends with fake facts.</h1><p>Everyone invents a believable lie for a strange true question. Spot the real answer and don't get fooled.</p></div><div class=two><button class="btn blue" data-a=host>Host a game</button><button class=btn data-a=join>Join a game</button></div>`;
+ if(v=='start')main.innerHTML=`<div class="box hero"><img class=mascot src=big-fat-lie-icon.png alt="Big Fat Lie mascot"><h1>Fool your friends with fake facts.</h1><p>Everyone invents a believable lie for a strange true question. Spot the real answer and don't get fooled.</p></div><div class=two><button class="btn blue" data-a=host>Host a game</button><button class=btn data-a=join>Join a game</button></div>`;
  else{const h=v=='host';main.innerHTML=`<div class=box><h2>${h?'Host a game':inv?'Join room '+esc(inv.toUpperCase()):'Join a game'}</h2><label>Your name<input id=nm maxlength=14 autocomplete=off data-go=ok></label>${h||inv?'':'<label>Room code<input id=cd maxlength=4 autocapitalize=characters autocomplete=off data-go=ok></label>'}<p class=err id=er></p><button class="btn blue" id=ok data-a=${h?'create':'enter'}>${h?'Create room':'Join game'}</button>${inv?'':'<button class=btn data-a=back>Back</button>'}</div>`;$('nm').focus()}}
 let pollTimer;
 function connect(){clearInterval(pollTimer);const poll=async()=>{try{const r=await fetch(`/api/state?code=${code}&pid=${pid}`);if(r.status==404){clearInterval(pollTimer);sessionStorage.clear();pid=code=null;A.stop();home('start');toast('That game is no longer running.');return}if(r.ok)on(await r.json())}catch(_){}};window.pollNow=poll;poll();pollTimer=setInterval(poll,1000)}
