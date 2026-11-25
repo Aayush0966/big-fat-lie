@@ -954,6 +954,12 @@ input.code-input::placeholder {
   border: 2.5px solid var(--ink);
   background: #fff;
   box-shadow: 0 3px 0 var(--ink);
+  will-change: transform;
+}
+
+.standing-row.rising {
+  z-index: 2;
+  box-shadow: 0 6px 0 var(--ink);
 }
 
 .standing-row.self {
@@ -968,6 +974,7 @@ input.code-input::placeholder {
   width: var(--pct, 0%);
   background: color-mix(in srgb, var(--c) 18%, transparent);
   pointer-events: none;
+  transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .standing-left, .standing-right {
@@ -1040,6 +1047,24 @@ input.code-input::placeholder {
   background: #dcfff0;
   border: 1.5px solid var(--ink);
   color: #045438;
+}
+
+.climb-pill.down {
+  background: #ffe5e3;
+  color: #9c150c;
+}
+
+.gain-pill.pop {
+  animation: pop 0.3s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+
+.blank-preview {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(20, 17, 34, 0.06);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .champion {
