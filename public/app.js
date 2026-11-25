@@ -21,6 +21,7 @@ let busy = false;
 let pendingCat = null;
 let catLockUntil = 0;
 let useBoost = false;
+let boardAnimCleanup = null;
 
 const api = (action, body) =>
   fetch('/api/' + action, {
@@ -174,39 +175,49 @@ function ranked(players, score = p => p.score) {
   });
 }
 
-function leaderboard(players, gain, boosted) {
-  const prev = gain && new Map(ranked(players, p => p.score - gain[p.id]).map(p => [p.id, p.rank]));
-  const list = ranked(players);
-  const topScore = Math.max(1, list[0]?.score || 0);
+function standingRowHTML(p, rank, score, pct, deltaRank, gainVal, boosted, showFooled) {
   const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
-  const title = gain ? 'Standings' : 'Final standings';
-
-  const rows = list.map(p => {
-    const climbed = prev ? prev.get(p.id) - p.rank : 0;
-    const pct = Math.round((p.score / topScore) * 100);
-    const rankClass = p.rank <= 3 ? `r${p.rank}` : '';
-    const used2x = boosted && boosted[p.id];
-    return `<div class="standing-row${p.id === pid ? ' self' : ''}" style="--c:${p.color}">
-      <div class="standing-fill" style="--pct:${pct}%"></div>
-      <div class="standing-left">
-        <span class="rank-medal ${rankClass}">${medals[p.rank] || p.rank}</span>
-        <div>
-          <div class="standing-name">
-            <span class="chip-dot" style="--c:${p.color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${esc(p.name)}
-          </div>
-          <div class="standing-meta">
-            ${p.id === pid ? '<span class="chip-tag">you</span>' : ''}
-            ${climbed > 0 ? `<span class="climb-pill">▲ ${climbed}</span>` : ''}
-            ${used2x ? '<span class="badge badge-gold" style="padding:1px 6px;font-size:.7rem">⚡ 2×</span>' : ''}
-            ${!gain && p.fooled ? `<span class="chip-tag">🎭 ${p.fooled} fooled</span>` : ''}
-          </div>
+  const rankClass = rank <= 3 ? `r${rank}` : '';
+  const used2x = boosted && boosted[p.id];
+  return `<div class="standing-row${p.id === pid ? ' self' : ''}" data-pid="${esc(p.id)}" style="--c:${p.color}">
+    <div class="standing-fill" style="--pct:${pct}%"></div>
+    <div class="standing-left">
+      <span class="rank-medal ${rankClass}">${medals[rank] || rank}</span>
+      <div>
+        <div class="standing-name">
+          <span class="chip-dot" style="--c:${p.color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${esc(p.name)}
+        </div>
+        <div class="standing-meta">
+          ${p.id === pid ? '<span class="chip-tag">you</span>' : ''}
+          ${deltaRank > 0 ? `<span class="climb-pill">▲ ${deltaRank}</span>` : deltaRank < 0 ? `<span class="climb-pill down">▼ ${Math.abs(deltaRank)}</span>` : ''}
+          ${used2x ? '<span class="badge badge-gold" style="padding:1px 6px;font-size:.7rem">⚡ 2×</span>' : ''}
+          ${showFooled && p.fooled ? `<span class="chip-tag">🎭 ${p.fooled} fooled</span>` : ''}
         </div>
       </div>
-      <div class="standing-right">
-        <span class="standing-score">${p.score.toLocaleString()}</span>
-        ${gain && gain[p.id] > 0 ? `<span class="gain-pill">+${gain[p.id].toLocaleString()}</span>` : ''}
-      </div>
-    </div>`;
+    </div>
+    <div class="standing-right">
+      <span class="standing-score">${score.toLocaleString()}</span>
+      ${gainVal > 0 ? `<span class="gain-pill pop">+${gainVal.toLocaleString()}</span>` : ''}
+    </div>
+  </div>`;
+}
+
+function leaderboard(players, gain, boosted) {
+  const animate = Boolean(gain) && !reducedMotion();
+  const nextList = ranked(players);
+  const prevList = gain ? ranked(players, p => p.score - (gain[p.id] || 0)) : nextList;
+  const prevRankMap = new Map(prevList.map(p => [p.id, p.rank]));
+  const nextRankMap = new Map(nextList.map(p => [p.id, p.rank]));
+
+  const initialList = animate ? prevList : nextList;
+  const topScore = Math.max(1, ...(animate ? initialList.map(p => p.score - (gain[p.id] || 0)) : nextList.map(p => p.score)));
+  const title = gain ? 'Standings' : 'Final standings';
+
+  const rows = initialList.map(p => {
+    const score = animate ? p.score - (gain[p.id] || 0) : p.score;
+    const pct = Math.round((score / topScore) * 100);
+    const delta = animate ? 0 : (gain ? prevRankMap.get(p.id) - nextRankMap.get(p.id) : 0);
+    return standingRowHTML(p, p.rank, score, pct, delta, gain ? (gain[p.id] || 0) : 0, boosted, !gain);
   }).join('');
 
   return `<section class="card">
@@ -214,8 +225,118 @@ function leaderboard(players, gain, boosted) {
       <h2 id="board-title">${title}</h2>
       <span class="badge badge-gold">${players.length} players</span>
     </div>
-    <div class="standings-list" aria-labelledby="board-title">${rows}</div>
+    <div class="standings-list" id="standings-list" aria-labelledby="board-title">${rows}</div>
   </section>`;
+}
+
+function animateStandings(players, gain, boosted) {
+  if (boardAnimCleanup) { boardAnimCleanup(); boardAnimCleanup = null; }
+  if (!gain || reducedMotion()) return;
+  const listEl = $('standings-list');
+  if (!listEl) return;
+
+  const nextList = ranked(players);
+  const prevRankMap = new Map(ranked(players, p => p.score - (gain[p.id] || 0)).map(p => [p.id, p.rank]));
+  const finalTop = Math.max(1, nextList[0]?.score || 0);
+  const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+  let rafId = 0;
+  const timers = [];
+
+  // Phase 1: Count scores up and glide progress bars smoothly.
+  const t1 = setTimeout(() => {
+    const duration = 850;
+    const start = performance.now();
+    listEl.querySelectorAll('.standing-row').forEach(row => {
+      const p = players.find(x => x.id === row.dataset.pid);
+      if (!p) return;
+      const fill = row.querySelector('.standing-fill');
+      if (fill) fill.style.setProperty('--pct', `${Math.round((p.score / finalTop) * 100)}%`);
+    });
+
+    const step = now => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      listEl.querySelectorAll('.standing-row').forEach(row => {
+        const p = players.find(x => x.id === row.dataset.pid);
+        if (!p) return;
+        const g = gain[p.id] || 0;
+        if (!g) return;
+        const oldScore = p.score - g;
+        const cur = Math.round(oldScore + g * eased);
+        const scoreEl = row.querySelector('.standing-score');
+        if (scoreEl) scoreEl.textContent = cur.toLocaleString();
+      });
+      if (t < 1) rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+  }, 180);
+  timers.push(t1);
+
+  // Phase 2: FLIP reorder rows so climbing/falling players slide smoothly.
+  const t2 = setTimeout(() => {
+    if (!listEl.isConnected) return;
+    const rowById = new Map();
+    const firstRects = new Map();
+    listEl.querySelectorAll('.standing-row').forEach(row => {
+      rowById.set(row.dataset.pid, row);
+      firstRects.set(row.dataset.pid, row.getBoundingClientRect().top);
+    });
+
+    nextList.forEach(p => {
+      const row = rowById.get(p.id);
+      if (!row) return;
+      const prevRank = prevRankMap.get(p.id);
+      const delta = prevRank - p.rank;
+      const medal = row.querySelector('.rank-medal');
+      if (medal) {
+        medal.className = `rank-medal ${p.rank <= 3 ? `r${p.rank}` : ''}`;
+        medal.textContent = medals[p.rank] || p.rank;
+      }
+      const meta = row.querySelector('.standing-meta');
+      if (meta) {
+        const used2x = boosted && boosted[p.id];
+        meta.innerHTML = `
+          ${p.id === pid ? '<span class="chip-tag">you</span>' : ''}
+          ${delta > 0 ? `<span class="climb-pill">▲ ${delta}</span>` : delta < 0 ? `<span class="climb-pill down">▼ ${Math.abs(delta)}</span>` : ''}
+          ${used2x ? '<span class="badge badge-gold" style="padding:1px 6px;font-size:.7rem">⚡ 2×</span>' : ''}`;
+      }
+      row.classList.toggle('rising', delta > 0);
+      listEl.appendChild(row);
+    });
+
+    const moved = [];
+    nextList.forEach(p => {
+      const row = rowById.get(p.id);
+      if (!row) return;
+      const firstTop = firstRects.get(p.id);
+      const lastTop = row.getBoundingClientRect().top;
+      const dy = firstTop - lastTop;
+      if (Math.abs(dy) > 0.5) {
+        row.style.transition = 'none';
+        row.style.transform = `translateY(${dy}px)`;
+        moved.push(row);
+      }
+    });
+
+    if (moved.length) {
+      void listEl.offsetHeight;
+      moved.forEach(row => {
+        row.style.transition = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
+        row.style.transform = 'translateY(0)';
+      });
+      const t3 = setTimeout(() => {
+        moved.forEach(row => { row.classList.remove('rising'); row.style.transition = ''; row.style.transform = ''; });
+      }, 600);
+      timers.push(t3);
+    }
+  }, 1100);
+  timers.push(t2);
+
+  boardAnimCleanup = () => {
+    timers.forEach(clearTimeout);
+    if (rafId) cancelAnimationFrame(rafId);
+  };
 }
 
 function renderVerdictDetails(x, s, truthBase, foolBase) {
@@ -363,6 +484,7 @@ function home(view) {
 }
 
 function resetToMenu(message) {
+  if (boardAnimCleanup) { boardAnimCleanup(); boardAnimCleanup = null; }
   clearInterval(pollTimer);
   sessionStorage.removeItem('pid');
   sessionStorage.removeItem('code');
@@ -497,6 +619,7 @@ function onState(s) {
 }
 
 function renderScene(s, me) {
+  if (boardAnimCleanup) { boardAnimCleanup(); boardAnimCleanup = null; }
   const vip = s.vip === pid;
   const q = qt(s.q || '');
   document.body.classList.toggle('stage', s.phase === 'reveal' || s.phase === 'final' || (s.phase === 'hijack' && !s.isAuthor));
@@ -628,11 +751,12 @@ function renderScene(s, me) {
           <p class="muted">Keep quiet—write your own Finale question and true answer. Everyone else thinks the broadcast was hijacked!</p>
           <div class="field">
             <label class="field-head" for="fp">
-              <span>Your question (use ______ for the blank)</span>
-              <span class="counter" id="fp-count">0/140</span>
+              <span>Your question (just type <b>_</b> for the blank)</span>
+              <span class="counter" id="fp-count">0/130</span>
             </label>
-            <input id="fp" maxlength="140" placeholder="e.g. The weirdest thing in my fridge is ______." autocomplete="off">
-            <button type="button" class="blank-chip-btn" data-a="insert-blank">+ Insert ______ blank</button>
+            <input id="fp" maxlength="130" placeholder="e.g. The weirdest thing in my fridge is _." autocomplete="off">
+            <button type="button" class="blank-chip-btn" data-a="insert-blank">+ Insert _ blank</button>
+            <div class="blank-preview" id="fp-prev" hidden></div>
           </div>
           <div class="field">
             <label class="field-head" for="fa">
@@ -647,7 +771,16 @@ function renderScene(s, me) {
         </section>`;
       const fp = $('fp');
       const fa = $('fa');
-      fp.addEventListener('input', () => { $('fp-count').textContent = `${fp.value.length}/140`; });
+      const fpPrev = $('fp-prev');
+      fp.addEventListener('input', () => {
+        $('fp-count').textContent = `${fp.value.length}/130`;
+        if (/_/.test(fp.value)) {
+          fpPrev.hidden = false;
+          fpPrev.textContent = `Preview: ${fp.value.trim().replace(/_+/, '_____')}`;
+        } else {
+          fpPrev.hidden = true;
+        }
+      });
       fa.addEventListener('input', () => { $('fa-count').textContent = `${fa.value.length}/40`; });
       fp.focus();
     } else {
@@ -767,6 +900,7 @@ function renderScene(s, me) {
           ? `<button type="button" class="btn gold" data-a="next">${s.i + 1 === s.n ? 'See final standings' : 'Next question'}</button>`
           : '<p class="stage-note center">Next question coming right up…</p>'}`;
       if (R.gain[pid]) A.win();
+      animateStandings(s.players, R.gain, R.boosted);
       window.scrollTo(0, 0);
       return;
     }
@@ -1020,10 +1154,10 @@ document.addEventListener('click', async e => {
       const val = fp.value;
       const start = fp.selectionStart ?? val.length;
       const end = fp.selectionEnd ?? val.length;
-      fp.value = val.slice(0, start) + '______' + val.slice(end);
+      fp.value = val.slice(0, start) + '_' + val.slice(end);
       fp.dispatchEvent(new Event('input'));
       fp.focus();
-      fp.setSelectionRange(start + 6, start + 6);
+      fp.setSelectionRange(start + 1, start + 1);
     }
   }
   else if (a === 'finale') {
