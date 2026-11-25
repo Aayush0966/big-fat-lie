@@ -1,0 +1,736 @@
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const qt = q => esc(q).replace('______', '_____');
+const vib = n => navigator.vibrate && navigator.vibrate(n);
+
+const main = $('main');
+const modalBackdrop = $('modal-backdrop');
+
+let pid = sessionStorage.pid;
+let code = sessionStorage.code;
+let state = null;
+let clockOffset = 0;
+let lastKey = '';
+let lastTickSec = -1;
+let seenPlayers = new Set();
+let toastTimer = null;
+let pollTimer = null;
+let busy = false;
+
+const api = (action, body) =>
+  fetch('/api/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+    .then(r => r.json())
+    .then(r => {
+      if (window.pollNow) setTimeout(window.pollNow, 60);
+      return r;
+    })
+    .catch(() => ({ err: 'Cannot reach the game server.' }));
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+}
+
+function showErr(msg) {
+  const el = $('er');
+  if (el) {
+    el.textContent = msg;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  } else {
+    toast(msg);
+  }
+  vib(80);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {}
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.style.cssText = 'position:fixed;opacity:0';
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  area.remove();
+  return ok;
+}
+
+function inviteUrl(roomCode) {
+  return `${location.origin}/?c=${encodeURIComponent(roomCode)}`;
+}
+
+function getInviteParam() {
+  const raw = new URLSearchParams(location.search).get('c') || '';
+  return raw.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4);
+}
+
+function clearInviteParam() {
+  if (new URLSearchParams(location.search).has('c')) {
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+function extractCode(raw) {
+  const str = String(raw || '').trim();
+  const match = str.match(/[?&]c=([a-zA-Z]{4})/i);
+  if (match) return match[1].toUpperCase();
+  return str.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 4);
+}
+
+function savedName() {
+  try { return localStorage.bfl_name || ''; } catch { return ''; }
+}
+
+function saveName(name) {
+  try { localStorage.bfl_name = name; } catch {}
+}
+
+function syncMuteBtn() {
+  $('mu').textContent = A.on ? 'Sound on' : 'Sound off';
+  $('mu').classList.toggle('off', !A.on);
+}
+syncMuteBtn();
+
+function renderChips(s) {
+  return s.players.map(p => {
+    const isNew = !seenPlayers.has(p.id);
+    seenPlayers.add(p.id);
+    const isHost = p.id === s.vip;
+    const isMe = p.id === pid;
+    return `<div class="chip${p.done ? ' done' : ''}${isNew ? ' new' : ''}" style="--c:${p.color}">
+      <span class="chip-dot"></span>
+      <span>${esc(p.name)}</span>
+      ${isMe ? '<span class="chip-tag">you</span>' : ''}
+      ${isHost ? '<span class="chip-tag">host</span>' : ''}
+    </div>`;
+  }).join('');
+}
+
+function confetti() {
+  if (reducedMotion()) return;
+  const colors = ['#ffc83d', '#ff9ec7', '#00b884', '#2f5bff', '#ff4b3e'];
+  for (let i = 0; i < 48; i++) {
+    const d = document.createElement('span');
+    d.className = 'cf';
+    d.setAttribute('aria-hidden', 'true');
+    d.style.cssText = `left:${Math.random() * 100}vw;--color:${colors[i % colors.length]};--size:${6 + Math.random() * 9}px;--drift:${Math.random() * 30 - 15}vw;--spin:${(i % 2 ? 1 : -1) * 720}deg;animation-delay:${Math.random()}s`;
+    document.body.append(d);
+    setTimeout(() => d.remove(), 4200);
+  }
+}
+
+function ranked(players, score = p => p.score) {
+  const ordered = [...players].sort((a, b) => score(b) - score(a));
+  let rank = 1;
+  return ordered.map((p, i) => {
+    if (i && score(p) < score(ordered[i - 1])) rank = i + 1;
+    return { ...p, rank };
+  });
+}
+
+function leaderboard(players, gain) {
+  const prev = gain && new Map(ranked(players, p => p.score - gain[p.id]).map(p => [p.id, p.rank]));
+  const title = gain ? 'Standings' : 'Final standings';
+  const rows = ranked(players).map(p => {
+    const climbed = prev ? prev.get(p.id) - p.rank : 0;
+    return `<tr class="${p.id === pid ? 'self' : ''}">
+      <td><span class="rank-num ${p.rank === 1 ? 'rank-1' : ''}">${p.rank}</span></td>
+      <td>
+        <span class="chip-dot" style="--c:${p.color};display:inline-block;vertical-align:middle;margin-right:6px"></span>
+        <b>${esc(p.name)}</b>
+        ${p.id === pid ? '<span class="chip-tag">you</span>' : ''}
+        ${climbed > 0 ? `<span class="climb" aria-label="Up ${climbed} places">↑${climbed}</span>` : ''}
+      </td>
+      <td>
+        <b>${p.score.toLocaleString()}</b>
+        ${gain ? `<span class="gain">+${gain[p.id].toLocaleString()}</span>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+
+  return `<section class="card">
+    <h2 id="board-title">${title}</h2>
+    <table class="board" aria-labelledby="board-title">
+      <thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </section>`;
+}
+
+function updateHeaderControls(inRoom, roomCode) {
+  $('lv').style.display = inRoom ? '' : 'none';
+  const pill = $('room-pill');
+  if (inRoom && roomCode) {
+    pill.style.display = '';
+    pill.textContent = `Room ${roomCode}`;
+  } else {
+    pill.style.display = 'none';
+  }
+}
+
+function home(view) {
+  const inv = getInviteParam();
+  view = view || (inv ? 'join' : 'start');
+  state = null;
+  lastKey = '';
+  seenPlayers.clear();
+  updateHeaderControls(false);
+  $('prog').innerHTML = '';
+  $('timer').style.display = 'none';
+  $('tb').style.display = 'none';
+
+  if (view === 'start') {
+    main.innerHTML = `
+      <section class="card hero">
+        <img class="mascot" src="/big-fat-lie-icon.png" alt="Big Fat Lie mascot">
+        <div class="hero-copy">
+          <span class="kicker">Party bluffing game</span>
+          <h1>Fool your friends with fake facts.</h1>
+          <p class="muted">Invent a believable lie for a weird true question, spot the real answer, and score big.</p>
+        </div>
+      </section>
+      <div class="steps-row">
+        <div class="step-pill"><b>1. Bluff</b>Write a convincing fake answer</div>
+        <div class="step-pill"><b>2. Spot</b>Pick the real truth (+500 pts)</div>
+        <div class="step-pill"><b>3. Fool</b>Earn +250 per friend fooled</div>
+      </div>
+      <div class="actions-grid">
+        <button type="button" class="btn primary" data-a="host">Host a game</button>
+        <button type="button" class="btn" data-a="join">Join with code</button>
+      </div>`;
+    return;
+  }
+
+  const isHost = view === 'host';
+  const prefillName = esc(savedName());
+
+  main.innerHTML = `
+    <section class="card">
+      <button type="button" class="link-btn" data-a="back">← Back to menu</button>
+      <div>
+        <h2>${isHost ? 'Host a new room' : 'Join a room'}</h2>
+        <p class="muted">${isHost ? 'Create a room and share the invite link with friends.' : 'Enter your name and the 4-letter code (or paste an invite link).'}</p>
+      </div>
+      ${!isHost && inv ? `
+        <div class="invite-banner">
+          <span>Invited to room <b>${esc(inv)}</b></span>
+          <button type="button" class="link-btn" data-a="clear-invite">Use another code</button>
+        </div>` : ''}
+      <div class="field">
+        <label class="field-head" for="nm">
+          <span>Your name</span>
+          <span class="counter" id="nm-count">${prefillName.length}/14</span>
+        </label>
+        <input id="nm" maxlength="14" value="${prefillName}" placeholder="e.g. Alex" autocomplete="nickname" data-go="ok">
+      </div>
+      ${!isHost && !inv ? `
+        <div class="field">
+          <label class="field-head" for="cd"><span>Room code or invite link</span></label>
+          <input id="cd" class="code-input" placeholder="ABCD or paste invite URL" autocomplete="off" data-go="ok">
+        </div>` : ''}
+      <p class="err" id="er"></p>
+      <div class="actions-grid">
+        <button type="button" class="btn" data-a="back">Back to menu</button>
+        <button type="button" class="btn primary" id="ok" data-a="${isHost ? 'create' : 'enter'}">${isHost ? 'Create room' : 'Join game'}</button>
+      </div>
+    </section>`;
+
+  const nm = $('nm');
+  nm.addEventListener('input', () => {
+    $('nm-count').textContent = `${nm.value.length}/14`;
+  });
+  const cd = $('cd');
+  if (cd) {
+    cd.addEventListener('input', () => {
+      if (cd.value.includes('c=')) cd.value = extractCode(cd.value);
+    });
+  }
+  (prefillName && cd ? cd : nm).focus();
+}
+
+function resetToMenu(message) {
+  clearInterval(pollTimer);
+  sessionStorage.removeItem('pid');
+  sessionStorage.removeItem('code');
+  pid = null;
+  code = null;
+  A.stop();
+  clearInviteParam();
+  closeLeaveModal();
+  home('start');
+  if (message) toast(message);
+}
+
+function connect() {
+  clearInterval(pollTimer);
+  const poll = async () => {
+    try {
+      const r = await fetch(`/api/state?code=${encodeURIComponent(code)}&pid=${encodeURIComponent(pid)}`);
+      if (r.status === 404) {
+        resetToMenu('That game is no longer running.');
+        return;
+      }
+      if (r.ok) onState(await r.json());
+    } catch {}
+  };
+  window.pollNow = poll;
+  poll();
+  pollTimer = setInterval(poll, 1000);
+}
+
+function lockedInHTML(title, s) {
+  const ready = s.players.filter(p => p.done).length;
+  return `<section class="card card-soft center">
+    <span class="badge badge-green" style="margin:0 auto">✓ Ready</span>
+    <h2>${title}</h2>
+    <p class="muted">Waiting on others (${ready}/${s.players.length} ready).</p>
+  </section>`;
+}
+
+function onState(s) {
+  state = s;
+  clockOffset = s.now - Date.now();
+  const me = s.players.find(p => p.id === pid);
+  if (!me) {
+    resetToMenu();
+    return;
+  }
+
+  updateHeaderControls(true, s.code);
+  $('prog').innerHTML = s.i >= 0 && s.phase !== 'final'
+    ? Array.from({ length: s.n }, (_, j) => `<i class="${j < s.i ? 'f' : j === s.i ? 'c' : ''}"></i>`).join('')
+    : '';
+
+  if ($('chips')) $('chips').innerHTML = renderChips(s);
+
+  const key = s.phase + s.i + (
+    s.phase === 'lobby'
+      ? s.cat + s.players.length + s.vip
+      : s.phase === 'reveal'
+        ? '/' + s.rev.index + '/' + Boolean(s.rev.picks)
+        : ''
+  );
+
+  if (key !== lastKey) {
+    lastKey = key;
+    renderScene(s, me);
+  } else if ((s.phase === 'write' || s.phase === 'vote') && me.done && $('act') && !$('act').dataset.locked) {
+    $('act').dataset.locked = '1';
+    $('act').innerHTML = lockedInHTML(s.phase === 'write' ? 'Lie locked in!' : 'Vote locked in!', s);
+  } else if (me.done && $('act')?.dataset.locked) {
+    $('act').innerHTML = lockedInHTML(s.phase === 'write' ? 'Lie locked in!' : 'Vote locked in!', s);
+  }
+}
+
+function renderScene(s, me) {
+  const vip = s.vip === pid;
+  const q = qt(s.q || '');
+  const head = `<section class="card question-card">
+    <div class="card-header">
+      <span class="kicker">Question ${s.i + 1} of ${s.n}</span>
+      ${s.m > 1 ? '<span class="badge badge-gold">2× Double points</span>' : ''}
+    </div>
+    <h2 class="question-text">${q}</h2>
+  </section>`;
+
+  if (s.phase === 'lobby') {
+    const cat = s.themes.find(c => c.id === s.cat);
+    const host = s.players.find(p => p.id === s.vip);
+    const link = inviteUrl(s.code);
+    const countLabel = c => (c.left ? `${c.left} left` : 'Played');
+
+    main.innerHTML = `
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <span class="kicker">Invite friends</span>
+            <h2>Share the room</h2>
+          </div>
+          <span class="badge badge-blue">${s.players.length} / 8 players</span>
+        </div>
+        <div class="invite-code-row">
+          <div class="code-tiles" data-a="copy-code" title="Tap to copy room code">
+            ${[...s.code].map(c => `<i>${c}</i>`).join('')}
+          </div>
+          <p class="muted" style="flex:1;min-width:160px">Friends can join with code <b>${s.code}</b> or open the invite link directly.</p>
+        </div>
+        <div class="invite-url-box">
+          <input id="inv-url" readonly value="${link}" data-sel aria-label="Invite link">
+        </div>
+        <div class="actions-grid">
+          <button type="button" class="btn gold" id="copy-link-btn" data-a="copy">Copy invite link</button>
+          ${navigator.share ? '<button type="button" class="btn" data-a="share">Share invite</button>' : '<button type="button" class="btn" data-a="copy-code">Copy code</button>'}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <span class="kicker">Players</span>
+            <h2>Who’s in</h2>
+          </div>
+        </div>
+        <div class="chips" id="chips">${renderChips(s)}</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <span class="kicker">Theme</span>
+            <h2>${vip ? 'Pick a theme' : 'Current theme'}</h2>
+          </div>
+        </div>
+        ${vip
+          ? `<div class="cats">${s.themes.map(c => `
+              <button type="button" class="btn cat${c.id === s.cat ? ' on' : ''}" data-a="cat" data-v="${c.id}" aria-pressed="${c.id === s.cat}" ${c.left ? '' : 'disabled'}>
+                <span class="cat-title"><span>${esc(c.n)}</span><span class="badge">${countLabel(c)}</span></span>
+                <span class="cat-desc">${esc(c.d)}</span>
+              </button>`).join('')}</div>`
+          : `<div class="theme-picked"><b>${esc(cat.n)}</b><span class="muted">${esc(cat.d)}</span></div>
+             <p class="muted">${esc(host.name)} chooses the theme.</p>`}
+      </section>
+
+      ${vip
+        ? `<button type="button" class="btn primary" data-a="start" ${s.players.length < 2 ? 'disabled' : ''}>Start game (${s.n || 6} questions)</button>
+           ${s.players.length < 2 ? '<p class="muted center">Waiting for at least 1 more player to join…</p>' : ''}`
+        : `<p class="muted center">Waiting for <b>${esc(host.name)}</b> to start the game…</p>`}
+      <button type="button" class="btn ghost" data-a="ask-leave">← Back to menu</button>`;
+    return;
+  }
+
+  if (s.phase === 'write') {
+    A.ding();
+    main.innerHTML = head + `
+      <div id="act" ${me.done ? 'data-locked="1"' : ''}>
+        ${me.done ? lockedInHTML('Lie locked in!', s) : `
+          <section class="card">
+            <div class="field">
+              <label class="field-head" for="li">
+                <span>Write a lie that fits the blank</span>
+                <span class="counter" id="li-count">0/40</span>
+              </label>
+              <input id="li" maxlength="40" placeholder="Make it believable…" autocomplete="off" data-go="sb">
+            </div>
+            <p class="err" id="er"></p>
+            <button type="button" class="btn primary" id="sb" data-a="lie">Submit lie</button>
+          </section>`}
+      </div>
+      <section class="card card-soft">
+        <span class="kicker">Players</span>
+        <div class="chips" id="chips">${renderChips(s)}</div>
+      </section>`;
+
+    if (!me.done) {
+      const li = $('li');
+      li.addEventListener('input', () => {
+        $('li-count').textContent = `${li.value.length}/40`;
+      });
+      li.focus();
+    }
+    return;
+  }
+
+  if (s.phase === 'vote') {
+    A.ding();
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    main.innerHTML = head + `
+      <div id="act" ${me.done ? 'data-locked="1"' : ''}>
+        ${me.done ? lockedInHTML('Vote locked in!', s) : `
+          <section class="card">
+            <span class="kicker">One of these is true</span>
+            <div class="options-list">
+              ${s.opts.map((o, idx) => `
+                <button type="button" class="btn opt" data-a="vote" data-v="${o.id}">
+                  <span class="opt-letter">${letters[idx] || idx + 1}</span>
+                  <span>${esc(o.text)}</span>
+                </button>`).join('')}
+            </div>
+          </section>`}
+      </div>
+      <section class="card card-soft">
+        <span class="kicker">Players</span>
+        <div class="chips" id="chips">${renderChips(s)}</div>
+      </section>`;
+    return;
+  }
+
+  if (s.phase === 'reveal') {
+    const R = s.rev;
+    if (R.gain) {
+      main.innerHTML = `
+        <div class="center"><span class="kicker">Round ${s.i + 1} of ${s.n} · Results</span></div>
+        ${leaderboard(s.players, R.gain)}
+        ${vip
+          ? `<button type="button" class="btn primary" data-a="next">${s.i + 1 === s.n ? 'See final standings' : 'Next question'}</button>`
+          : '<p class="muted center">Next question coming right up…</p>'}`;
+      if (R.gain[pid]) A.win();
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    if (!R.picks || $('picks')?.dataset.answer !== String(R.index)) {
+      main.innerHTML = `
+        <section class="card question-card">
+          <span class="kicker">Round ${s.i + 1} of ${s.n}</span>
+          <h2 class="question-text">${q}</h2>
+        </section>
+        <section class="card answer-card" aria-live="polite">
+          <div class="answer-face">
+            <span class="kicker">Answer ${R.index + 1} of ${R.count}</span>
+            <h2>${esc(R.text)}</h2>
+          </div>
+          <div id="picks" data-answer="${R.index}"></div>
+        </section>`;
+    }
+
+    if (R.picks) {
+      const x = R.picks;
+      const card = document.querySelector('.answer-card');
+      if (card) {
+        card.classList.toggle('wrong', !x.truth);
+        card.classList.toggle('right', !!x.truth);
+      }
+      const choosers = x.voters.length
+        ? `<div class="choosers">${x.voters.map(v => `<span class="voter-pill"><span class="chip-dot" style="--c:${v.color}"></span>${esc(v.name)}</span>`).join('')}</div>`
+        : '<span class="muted">Nobody picked this</span>';
+      const fooled = x.by ? x.voters.filter(v => v.name !== x.by).length : 0;
+      const note = x.truth
+        ? (x.voters.length ? `<p class="muted">Pickers earn <b>+${(500 * s.m).toLocaleString()}</b> points each</p>` : '')
+        : (fooled ? `<p class="muted"><b>${esc(x.by)}</b> earns <b>+${(fooled * 250 * s.m).toLocaleString()}</b> points</p>` : '');
+
+      $('picks').innerHTML = `<div class="picks">
+        <div class="meta-row">
+          ${choosers}
+          <span class="verdict-pill ${x.truth ? 'truth' : 'lie'}">${x.truth ? '✓ The truth' : `Lied by ${esc(x.by || 'the house')}`}</span>
+        </div>
+        ${note}
+      </div>`;
+      x.truth ? A.truth() : A.stamp();
+    } else {
+      A.pop();
+    }
+    return;
+  }
+
+  if (s.phase === 'final') {
+    const p = ranked(s.players);
+    const winners = p.filter(x => x.rank === 1);
+    const mostFooled = Math.max(...p.map(x => x.fooled));
+    const bluffers = p.filter(x => x.fooled === mostFooled);
+    const names = list => esc(list.map(x => x.name).join(' & '));
+    const fresh = s.themes.find(t => t.id === 'mix').left;
+
+    A.stop();
+    A.fan();
+    confetti();
+
+    main.innerHTML = `
+      <section class="card champion">
+        <span class="trophy" aria-hidden="true">🏆</span>
+        <div>
+          <span class="kicker">${winners.length === 1 ? 'Game champion' : 'Joint champions'}</span>
+          <h1>${names(winners)}</h1>
+          <p><b>${winners[0].score.toLocaleString()} points</b>${winners.length > 1 ? ' each · Tied for first' : ''}</p>
+        </div>
+      </section>
+      ${leaderboard(s.players)}
+      ${mostFooled ? `
+        <section class="card award">
+          <span class="kicker">Best bluff${bluffers.length > 1 ? ' · Tie' : ''}</span>
+          <h2>${names(bluffers)}</h2>
+          <p class="muted">Earned <b>${mostFooled}</b> ${mostFooled === 1 ? 'vote' : 'votes'} on their lies${bluffers.length > 1 ? ' each' : ''}.</p>
+        </section>` : ''}
+      ${!fresh ? '<p class="muted center">You’ve played every question in this room.</p>' : ''}
+      ${fresh && !vip ? '<p class="muted center">Waiting for the host to start another game, or return to the menu.</p>' : ''}
+      <div class="actions-grid">
+        <button type="button" class="btn" data-a="ask-leave">Back to menu</button>
+        ${fresh && vip ? '<button type="button" class="btn primary" data-a="rematch">Play again (lobby)</button>' : ''}
+      </div>`;
+    window.scrollTo(0, 0);
+  }
+}
+
+function openLeaveModal() {
+  const desc = $('modal-desc');
+  if (state && state.players.length <= 1) {
+    desc.textContent = 'You are the last player in this room. Leaving will close it and return you to the menu.';
+  } else if (state && state.vip === pid) {
+    desc.textContent = 'Host controls will pass to another player, and you will return to the main menu.';
+  } else {
+    desc.textContent = 'You will leave this room and return to the main menu.';
+  }
+  modalBackdrop.hidden = false;
+}
+
+function closeLeaveModal() {
+  modalBackdrop.hidden = true;
+}
+
+async function login(action, btn) {
+  if (busy) return;
+  const name = $('nm').value.trim();
+  const roomCode = $('cd') ? extractCode($('cd').value) : getInviteParam();
+  saveName(name);
+  busy = true;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = action === 'host' ? 'Creating…' : 'Joining…';
+
+  const r = await api(action, { name, code: roomCode });
+  busy = false;
+  if (r.err) {
+    btn.disabled = false;
+    btn.textContent = label;
+    return showErr(r.err);
+  }
+
+  pid = sessionStorage.pid = r.pid;
+  code = sessionStorage.code = r.code;
+  clearInviteParam();
+  A.pop();
+  if (action === 'host') A.music();
+  connect();
+}
+
+$('brand').addEventListener('click', () => {
+  if (pid && code) openLeaveModal();
+  else {
+    clearInviteParam();
+    home('start');
+  }
+});
+
+modalBackdrop.addEventListener('click', e => {
+  if (e.target === modalBackdrop) closeLeaveModal();
+});
+
+document.addEventListener('click', async e => {
+  const target = e.target;
+  if (target.matches('[data-sel]')) return target.select();
+  const btn = target.closest('[data-a]');
+  if (!btn || btn.disabled) return;
+
+  A.unlock();
+  const a = btn.dataset.a;
+  const v = btn.dataset.v;
+
+  if (a === 'mute') { A.toggle(); syncMuteBtn(); }
+  else if (a === 'host' || a === 'join') home(a);
+  else if (a === 'back') { clearInviteParam(); home('start'); }
+  else if (a === 'clear-invite') { clearInviteParam(); home('join'); }
+  else if (a === 'create') login('host', btn);
+  else if (a === 'enter') login('join', btn);
+  else if (a === 'cat') api('setcat', { code, pid, cat: v });
+  else if (a === 'copy' || a === 'copy-header') {
+    const ok = await copyText(inviteUrl(code));
+    toast(ok ? 'Invite link copied!' : 'Tap the link box to copy');
+    if (ok && a === 'copy') {
+      const old = btn.textContent;
+      btn.textContent = '✓ Link copied!';
+      setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 1800);
+    }
+  }
+  else if (a === 'copy-code') {
+    const ok = await copyText(code);
+    toast(ok ? `Room code ${code} copied!` : `Room code: ${code}`);
+  }
+  else if (a === 'share') {
+    navigator.share({ title: 'Big Fat Lie', text: `Join my Big Fat Lie room (${code})`, url: inviteUrl(code) }).catch(() => {});
+  }
+  else if (a === 'start') {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    A.ding();
+    const r = await api('start', { code, pid });
+    busy = false;
+    if (r.err) { btn.disabled = false; showErr(r.err); }
+  }
+  else if (a === 'next' || a === 'rematch') {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    const r = await api(a, { code, pid });
+    busy = false;
+    if (r.err) { btn.disabled = false; showErr(r.err); }
+  }
+  else if (a === 'lie') {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    const r = await api('lie', { code, pid, text: $('li').value });
+    busy = false;
+    if (r.err) { btn.disabled = false; return showErr(r.err); }
+    A.pop();
+  }
+  else if (a === 'vote') {
+    if (busy) return;
+    busy = true;
+    document.querySelectorAll('.opt').forEach(x => {
+      x.disabled = true;
+      if (x === btn) x.classList.add('me');
+    });
+    const r = await api('vote', { code, pid, opt: +v });
+    busy = false;
+    if (r.err) {
+      document.querySelectorAll('.opt').forEach(x => { x.disabled = false; x.classList.remove('me'); });
+      return showErr(r.err);
+    }
+    A.ding();
+    vib(40);
+  }
+  else if (a === 'ask-leave') openLeaveModal();
+  else if (a === 'cancel-leave') closeLeaveModal();
+  else if (a === 'confirm-leave') {
+    btn.disabled = true;
+    await api('leave', { code, pid });
+    btn.disabled = false;
+    resetToMenu('Returned to menu.');
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !modalBackdrop.hidden) {
+    closeLeaveModal();
+    return;
+  }
+  const go = e.target.dataset && e.target.dataset.go;
+  if (go && e.key === 'Enter') $(go)?.click();
+});
+
+setInterval(() => {
+  const t = $('timer');
+  const tb = $('tb');
+  if (!state || !/write|vote/.test(state.phase) || !state.end) {
+    t.style.display = 'none';
+    tb.style.display = 'none';
+    return;
+  }
+  const ms = Math.max(0, state.end - (Date.now() + clockOffset));
+  const sec = Math.ceil(ms / 1000);
+  const isWrite = state.phase === 'write';
+  t.style.display = 'inline-grid';
+  tb.style.display = 'block';
+  t.textContent = `${sec}s`;
+  t.classList.toggle('hot', sec <= 10);
+  tb.firstChild.style.width = `${(ms / (isWrite ? 60000 : 35000)) * 100}%`;
+  if (sec <= 5 && sec > 0 && sec !== lastTickSec) A.tick();
+  lastTickSec = sec;
+}, 200);
+
+const initialInvite = getInviteParam();
+if (pid && code && (!initialInvite || initialInvite === code)) connect();
+else home();

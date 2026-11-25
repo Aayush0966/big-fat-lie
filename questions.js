@@ -75,7 +75,7 @@ const categories = [
       ['The Olympic flag features ______ interlocking rings.', 'five', 'four', 'six', 'seven', 'eight'],
       ['The score of zero in tennis is called ______.', 'love', 'nil', 'blank', 'duck', 'let'],
       ['At the Tour de France, the overall race leader traditionally wears a ______ jersey.', 'yellow', 'green', 'white', 'red', 'blue'],
-      ['In basketball, a successful free throw adds ______ to the scoreboard.', 'one point', 'two points', 'three points', 'half a point', 'four points'],
+      ['Before nets had open bottoms, basketball players had to retrieve the ball using a ______.', 'ladder', 'broomstick', 'pulley', 'rope', 'step stool'],
       ['A player sent off in soccer is shown a ______ card.', 'red', 'yellow', 'blue', 'white', 'black'],
       ['The trophy awarded to the Super Bowl winner is named after ______.', 'Vince Lombardi', 'John Madden', 'Tom Landry', 'Bill Walsh', 'Don Shula'],
       ['In golf, finishing a hole one stroke under par is a ______.', 'birdie', 'bogey', 'eagle', 'albatross', 'condor'],
@@ -106,18 +106,18 @@ const categories = [
   {
     id: 'taboo', n: 'Taboo & Awkward', d: 'Embarrassing, gross and things nobody admits to.',
     questions: [
-      ['The average person farts about ______ times a day.', '14', '5', '25', '3', '40'],
+      ['The average human sheds about 40 pounds of ______ in their lifetime.', 'skin', 'hair', 'nails', 'earwax', 'sweat'],
       ['The average person swallows about ______ spiders in their sleep each year.', 'zero', 'eight', 'three', 'twelve', 'twenty'],
       ['The most common password in the world is ______.', '123456', 'password', 'qwerty', 'letmein', 'admin'],
       ['The most common lie on dating apps is about ______.', 'height', 'age', 'job', 'photos', 'income'],
       ['The reason we say “bless you” after a sneeze is because people once believed a sneeze could ______.', 'expel your soul', 'spread plague', 'stop your heart', 'summon demons', 'cause death'],
       ['In Victorian times, people took photos with their dead relatives and called it ______ photography.', 'post-mortem', 'memorial', 'spirit', 'mourning', 'ghost'],
-      ['The average person will spend about ______ of their life on the toilet.', 'six months', 'one month', 'two years', 'three weeks', 'one year'],
+      ['The only part of the human body that cannot heal itself is your ______.', 'teeth', 'ears', 'nose', 'tongue', 'kneecaps'],
       ['The first thing most people do after waking up is check their ______.', 'phone', 'alarm', 'partner', 'mirror', 'fridge'],
       ['In Japan, it is considered rude to ______ while walking.', 'eat', 'talk on the phone', 'drink', 'smoke', 'listen to music'],
       ['The country where it is illegal to chew gum is ______.', 'Singapore', 'Japan', 'China', 'South Korea', 'Thailand'],
-      ['The average person has about ______ dreams per night.', 'four', 'one', 'two', 'seven', 'ten'],
-      ['The average person checks their phone about ______ times a day.', '96', '20', '50', '150', '10']
+      ['Human stomach acid is strong enough to dissolve ______.', 'razor blades', 'rubber', 'glass', 'gold', 'wood'],
+      ['Every human has a unique tongue print, just like a ______.', 'fingerprint', 'voiceprint', 'retina', 'palm line', 'tooth mark']
     ]
   },
   {
@@ -144,7 +144,7 @@ const categories = [
       ['The song “Happy Birthday” was under copyright until ______.', '2016', '1998', '2005', '2010', '2020'],
       ['The most stolen food in the world is ______.', 'cheese', 'chocolate', 'bread', 'meat', 'coffee'],
       ['The word “robot” comes from a Czech word meaning ______.', 'forced labor', 'machine', 'servant', 'metal man', 'worker'],
-      ['The Eiffel Tower grows about ______ taller in summer.', '15 cm', '1 cm', '50 cm', '5 cm', '30 cm'],
+      ['Bananas are technically classified by botanists as ______.', 'berries', 'nuts', 'melons', 'pods', 'roots'],
       ['The inventor of the World Wide Web gave it away for ______.', 'free', 'one dollar', 'a patent', 'a Nobel Prize', 'a university'],
       ['The first item ever sold on eBay was a broken ______.', 'laser pointer', 'toaster', 'lamp', 'radio', 'computer mouse'],
       ['Cereal was invented to stop people from ______.', 'masturbating', 'overeating', 'drinking', 'smoking', 'sleeping in'],
@@ -158,9 +158,9 @@ const categories = [
     id: 'hitler', n: 'Hitler', d: 'The dictator’s weird, dark and strangely normal life.',
     questions: [
       ['Hitler was rejected from art school ______ times.', 'twice', 'once', 'three times', 'five times', 'never'],
-      ['Hitler was named Time Magazine’s Man of the Year in ______.', '1938', '1933', '1939', '1941', '1945'],
+      ['In 1938, Time Magazine named Adolf Hitler ______.', 'Man of the Year', 'World Leader', 'Enemy Number One', 'Most Influential', 'Person of the Decade'],
       ['Hitler’s dog was named ______.', 'Blondi', 'Rex', 'Wolf', 'Max', 'Bruno'],
-      ['Hitler was nominated for the Nobel Peace Prize in ______.', '1939', '1933', '1935', '1941', '1938'],
+      ['In 1939, a Swedish legislator ironically nominated Hitler for the ______.', 'Nobel Peace Prize', 'Knighthood', 'Olympic Medal', 'Pulitzer Prize', 'Legion of Honor'],
       ['Hitler’s favorite movie was ______.', 'King Kong', 'Snow White', 'Gone with the Wind', 'Triumph of the Will', 'Metropolis'],
       ['Hitler was born with the surname ______.', 'Schicklgruber', 'Hitler', 'Hiedler', 'Braun', 'Goebbels'],
       ['Hitler trimmed his mustache to a toothbrush style so it would fit under a ______.', 'gas mask', 'helmet', 'uniform collar', 'microphone', 'cap'],
@@ -197,7 +197,7 @@ const categories = [
       ['The Eiffel Tower was originally meant to be a temporary structure for the ______.', 'World’s Fair', 'Olympics', 'a king’s birthday', 'a war memorial', 'a trade show'],
       ['In 1917, the Halifax Explosion was caused by two ships colliding, one carrying ______.', 'explosives', 'oil', 'coal', 'ammunition', 'gasoline'],
       ['The first person to be killed by a robot was a ______ worker in 1979.', 'factory', 'warehouse', 'construction', 'farm', 'mine'],
-      ['The US government once banned sliced bread for ______.', 'a few months', 'a year', 'a decade', 'a week', 'five years'],
+      ['During World War II, the US government briefly banned ______.', 'sliced bread', 'chewing gum', 'ice cream', 'birthday candles', 'coffee filters'],
       ['In 1962, a laughing epidemic in Tanzania lasted for ______.', '18 months', 'a week', 'a month', 'six months', 'three years'],
       ['The first traffic light was installed in London in 1868 and it ______.', 'exploded', 'was stolen', 'melted', 'was ignored', 'fell over'],
       ['In 1908, a massive explosion in Siberia flattened 80 million trees and was caused by a ______.', 'meteor', 'volcano', 'bomb', 'earthquake', 'gas leak'],
