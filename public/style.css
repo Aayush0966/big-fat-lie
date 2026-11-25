@@ -146,7 +146,92 @@ h1, h2, h3, .display {
   display: block;
   height: 100%;
   background: var(--blue);
-  transition: width 0.2s linear;
+  transition: width 0.2s linear, background-color 0.2s ease;
+}
+
+.timer-bar.hurry i { background: var(--red); }
+
+.hurry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: var(--orange);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--ink);
+  align-self: flex-end;
+  animation: pop 0.25s ease-out;
+}
+
+.buff-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.buff-strip-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.boost-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 2.5px dashed var(--ink);
+  background: #fff8db;
+  color: var(--ink);
+  font: 800 0.9rem 'Plus Jakarta Sans', sans-serif;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.boost-toggle:hover { transform: translateY(-1px); }
+
+.boost-toggle.active {
+  border-style: solid;
+  background: var(--gold);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.rest-lies-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: enter 0.24s ease-out;
+}
+
+.rest-lie-card {
+  background: var(--surface);
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rest-lie-text {
+  font-family: 'Archivo Black', sans-serif;
+  font-size: 1.2rem;
+  color: var(--ink);
 }
 
 .progress-dots {
@@ -526,6 +611,106 @@ input.code-input::placeholder {
 }
 
 .theme-detail strong { font-size: 0.96rem; }
+
+.ai-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px dashed var(--ink);
+  background: #f5f0ff;
+}
+
+.ai-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ai-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 0.94rem;
+}
+
+.ai-row .btn {
+  width: auto;
+  flex: none;
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+@media (max-width: 480px) {
+  .ai-row { flex-direction: column; }
+  .ai-row .btn { width: 100%; }
+}
+
+/* Secret Finale Hijack */
+.hijack-alert {
+  background: linear-gradient(145deg, #241b4b 0%, #3a1842 100%);
+  color: #fff;
+  border-color: var(--gold);
+  text-align: center;
+  align-items: center;
+  padding: 28px 22px;
+  gap: 16px;
+}
+
+.hijack-alert h2 {
+  font-size: clamp(1.5rem, 4.5vw, 2.1rem);
+  color: var(--gold);
+}
+
+.hijack-alert p {
+  color: rgba(255, 253, 247, 0.88);
+  max-width: 44ch;
+}
+
+.radar-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 210, 63, 0.5);
+}
+
+.radar-bars span {
+  width: 6px;
+  border-radius: 999px;
+  background: var(--red);
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+
+.radar-bars span:nth-child(2) { background: var(--gold); animation-delay: 0.15s; }
+.radar-bars span:nth-child(3) { background: var(--pink); animation-delay: 0.3s; }
+.radar-bars span:nth-child(4) { background: var(--green); animation-delay: 0.45s; }
+.radar-bars span:nth-child(5) { background: var(--gold); animation-delay: 0.2s; }
+
+@keyframes eq {
+  from { height: 8px; }
+  to { height: 24px; }
+}
+
+.secret-card {
+  background: linear-gradient(155deg, #fffdf7 0%, #fff2c2 100%);
+}
+
+.blank-chip-btn {
+  align-self: flex-start;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--ink);
+  padding: 4px 12px;
+  font: 800 0.8rem 'Plus Jakarta Sans', sans-serif;
+  cursor: pointer;
+}
+
+.blank-chip-btn:hover { background: #ffe070; }
 
 /* Player chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

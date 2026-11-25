@@ -13,6 +13,10 @@ Upstash Redis → connect it to this project. That sets
 `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` automatically;
 redeploy once and multiplayer works.
 
+Optional: add `GEMINI_API_KEY` in Vercel Project Settings → Environment
+Variables to enable Custom AI Themes in the lobby (uses `gemini-2.5-flash`
+by default, overridable with `GEMINI_MODEL`).
+
 ## How to play
 1. Open the deployed site. One person taps **Host a new game**.
 2. The host shares the invite link (or the 4-letter code). Everyone else opens it and taps **Join game**.
