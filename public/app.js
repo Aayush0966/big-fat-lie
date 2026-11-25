@@ -12,11 +12,14 @@ let code = sessionStorage.code;
 let state = null;
 let clockOffset = 0;
 let lastKey = '';
+let lastChipsHTML = '';
 let lastTickSec = -1;
 let seenPlayers = new Set();
 let toastTimer = null;
 let pollTimer = null;
 let busy = false;
+let pendingCat = null;
+let catLockUntil = 0;
 
 const api = (action, body) =>
   fetch('/api/' + action, {
@@ -113,15 +116,26 @@ function renderChips(s) {
     return `<div class="chip${p.done ? ' done' : ''}${isNew ? ' new' : ''}" style="--c:${p.color}">
       <span class="chip-dot"></span>
       <span>${esc(p.name)}</span>
+      ${p.done ? '<span class="chip-tag">✓</span>' : ''}
       ${isMe ? '<span class="chip-tag">you</span>' : ''}
       ${isHost ? '<span class="chip-tag">host</span>' : ''}
     </div>`;
   }).join('');
 }
 
+function syncChips(s) {
+  const el = $('chips');
+  if (!el) return;
+  const html = renderChips(s);
+  if (html !== lastChipsHTML) {
+    lastChipsHTML = html;
+    el.innerHTML = html;
+  }
+}
+
 function confetti() {
   if (reducedMotion()) return;
-  const colors = ['#ffc83d', '#ff9ec7', '#00b884', '#2f5bff', '#ff4b3e'];
+  const colors = ['#ffc928', '#ff7ac3', '#00c882', '#2653ff', '#ff4438'];
   for (let i = 0; i < 48; i++) {
     const d = document.createElement('span');
     d.className = 'cf';
@@ -143,30 +157,43 @@ function ranked(players, score = p => p.score) {
 
 function leaderboard(players, gain) {
   const prev = gain && new Map(ranked(players, p => p.score - gain[p.id]).map(p => [p.id, p.rank]));
+  const list = ranked(players);
+  const topScore = Math.max(1, list[0]?.score || 0);
+  const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
   const title = gain ? 'Standings' : 'Final standings';
-  const rows = ranked(players).map(p => {
+
+  const rows = list.map(p => {
     const climbed = prev ? prev.get(p.id) - p.rank : 0;
-    return `<tr class="${p.id === pid ? 'self' : ''}">
-      <td><span class="rank-num ${p.rank === 1 ? 'rank-1' : ''}">${p.rank}</span></td>
-      <td>
-        <span class="chip-dot" style="--c:${p.color};display:inline-block;vertical-align:middle;margin-right:6px"></span>
-        <b>${esc(p.name)}</b>
-        ${p.id === pid ? '<span class="chip-tag">you</span>' : ''}
-        ${climbed > 0 ? `<span class="climb" aria-label="Up ${climbed} places">↑${climbed}</span>` : ''}
-      </td>
-      <td>
-        <b>${p.score.toLocaleString()}</b>
-        ${gain ? `<span class="gain">+${gain[p.id].toLocaleString()}</span>` : ''}
-      </td>
-    </tr>`;
+    const pct = Math.round((p.score / topScore) * 100);
+    const rankClass = p.rank <= 3 ? `r${p.rank}` : '';
+    return `<div class="standing-row${p.id === pid ? ' self' : ''}" style="--c:${p.color}">
+      <div class="standing-fill" style="--pct:${pct}%"></div>
+      <div class="standing-left">
+        <span class="rank-medal ${rankClass}">${medals[p.rank] || p.rank}</span>
+        <div>
+          <div class="standing-name">
+            <span class="chip-dot" style="--c:${p.color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${esc(p.name)}
+          </div>
+          <div class="standing-meta">
+            ${p.id === pid ? '<span class="chip-tag">you</span>' : ''}
+            ${climbed > 0 ? `<span class="climb-pill">▲ ${climbed}</span>` : ''}
+            ${!gain && p.fooled ? `<span class="chip-tag">🎭 ${p.fooled} fooled</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="standing-right">
+        <span class="standing-score">${p.score.toLocaleString()}</span>
+        ${gain && gain[p.id] > 0 ? `<span class="gain-pill">+${gain[p.id].toLocaleString()}</span>` : ''}
+      </div>
+    </div>`;
   }).join('');
 
   return `<section class="card">
-    <h2 id="board-title">${title}</h2>
-    <table class="board" aria-labelledby="board-title">
-      <thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
+    <div class="card-header">
+      <h2 id="board-title">${title}</h2>
+      <span class="badge badge-gold">${players.length} players</span>
+    </div>
+    <div class="standings-list" aria-labelledby="board-title">${rows}</div>
   </section>`;
 }
 
@@ -182,10 +209,14 @@ function updateHeaderControls(inRoom, roomCode) {
 }
 
 function home(view) {
+  document.body.classList.remove('stage');
   const inv = getInviteParam();
   view = view || (inv ? 'join' : 'start');
   state = null;
   lastKey = '';
+  lastChipsHTML = '';
+  pendingCat = null;
+  catLockUntil = 0;
   seenPlayers.clear();
   updateHeaderControls(false);
   $('prog').innerHTML = '';
@@ -197,7 +228,7 @@ function home(view) {
       <section class="card hero">
         <img class="mascot" src="/big-fat-lie-icon.png" alt="Big Fat Lie mascot">
         <div class="hero-copy">
-          <span class="kicker">Party bluffing game</span>
+          <div><span class="badge badge-pink">Party bluffing game</span></div>
           <h1>Fool your friends with fake facts.</h1>
           <p class="muted">Invent a believable lie for a weird true question, spot the real answer, and score big.</p>
         </div>
@@ -293,14 +324,55 @@ function connect() {
 
 function lockedInHTML(title, s) {
   const ready = s.players.filter(p => p.done).length;
-  return `<section class="card card-soft center">
+  return `<section class="card card-mint center">
     <span class="badge badge-green" style="margin:0 auto">✓ Ready</span>
     <h2>${title}</h2>
-    <p class="muted">Waiting on others (${ready}/${s.players.length} ready).</p>
+    <p class="muted" id="ready-count">Waiting on others (${ready}/${s.players.length} ready).</p>
   </section>`;
 }
 
+function updateLobbyThemeUI(catId) {
+  if (!state || !state.themes) return;
+  const cat = state.themes.find(c => c.id === catId);
+  if (!cat) return;
+  document.querySelectorAll('.cat').forEach(btn => {
+    const on = btn.dataset.v === catId;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  const detail = $('theme-detail');
+  if (detail) {
+    detail.innerHTML = `
+      <div>
+        <strong>${esc(cat.n)}</strong>
+        <p class="muted">${esc(cat.d)}</p>
+      </div>
+      <span class="badge badge-green">${cat.left ? `${cat.left} fresh` : 'Played'}</span>`;
+  }
+}
+
+function sceneKey(s) {
+  return s.phase + s.i + (
+    s.phase === 'lobby'
+      ? s.cat + s.players.length + s.vip
+      : s.phase === 'reveal'
+        ? '/' + s.rev.index + '/' + Boolean(s.rev.picks)
+        : ''
+  );
+}
+
 function onState(s) {
+  if (pendingCat && Date.now() < catLockUntil) {
+    if (s.cat === pendingCat) {
+      pendingCat = null;
+      catLockUntil = 0;
+    } else {
+      s.cat = pendingCat;
+    }
+  } else {
+    pendingCat = null;
+  }
+
   state = s;
   clockOffset = s.now - Date.now();
   const me = s.players.find(p => p.id === pid);
@@ -314,30 +386,33 @@ function onState(s) {
     ? Array.from({ length: s.n }, (_, j) => `<i class="${j < s.i ? 'f' : j === s.i ? 'c' : ''}"></i>`).join('')
     : '';
 
-  if ($('chips')) $('chips').innerHTML = renderChips(s);
+  syncChips(s);
 
-  const key = s.phase + s.i + (
-    s.phase === 'lobby'
-      ? s.cat + s.players.length + s.vip
-      : s.phase === 'reveal'
-        ? '/' + s.rev.index + '/' + Boolean(s.rev.picks)
-        : ''
-  );
-
+  const key = sceneKey(s);
   if (key !== lastKey) {
     lastKey = key;
     renderScene(s, me);
-  } else if ((s.phase === 'write' || s.phase === 'vote') && me.done && $('act') && !$('act').dataset.locked) {
-    $('act').dataset.locked = '1';
-    $('act').innerHTML = lockedInHTML(s.phase === 'write' ? 'Lie locked in!' : 'Vote locked in!', s);
-  } else if (me.done && $('act')?.dataset.locked) {
-    $('act').innerHTML = lockedInHTML(s.phase === 'write' ? 'Lie locked in!' : 'Vote locked in!', s);
+  } else if ((s.phase === 'write' || s.phase === 'vote') && me.done) {
+    const act = $('act');
+    if (act && !act.dataset.locked) {
+      act.dataset.locked = '1';
+      act.innerHTML = lockedInHTML(s.phase === 'write' ? 'Lie locked in!' : 'Vote locked in!', s);
+    } else if (act && act.dataset.locked) {
+      const readyEl = $('ready-count');
+      if (readyEl) {
+        const ready = s.players.filter(p => p.done).length;
+        const txt = `Waiting on others (${ready}/${s.players.length} ready).`;
+        if (readyEl.textContent !== txt) readyEl.textContent = txt;
+      }
+    }
   }
 }
 
 function renderScene(s, me) {
   const vip = s.vip === pid;
   const q = qt(s.q || '');
+  document.body.classList.toggle('stage', s.phase === 'reveal' || s.phase === 'final');
+
   const head = `<section class="card question-card">
     <div class="card-header">
       <span class="kicker">Question ${s.i + 1} of ${s.n}</span>
@@ -350,10 +425,9 @@ function renderScene(s, me) {
     const cat = s.themes.find(c => c.id === s.cat);
     const host = s.players.find(p => p.id === s.vip);
     const link = inviteUrl(s.code);
-    const countLabel = c => (c.left ? `${c.left} left` : 'Played');
 
     main.innerHTML = `
-      <section class="card">
+      <section class="card card-sky">
         <div class="card-header">
           <div>
             <span class="kicker">Invite friends</span>
@@ -365,7 +439,7 @@ function renderScene(s, me) {
           <div class="code-tiles" data-a="copy-code" title="Tap to copy room code">
             ${[...s.code].map(c => `<i>${c}</i>`).join('')}
           </div>
-          <p class="muted" style="flex:1;min-width:160px">Friends can join with code <b>${s.code}</b> or open the invite link directly.</p>
+          <p class="muted" style="flex:1;min-width:150px">Tap code <b>${s.code}</b> or send the invite link below.</p>
         </div>
         <div class="invite-url-box">
           <input id="inv-url" readonly value="${link}" data-sel aria-label="Invite link">
@@ -390,24 +464,33 @@ function renderScene(s, me) {
         <div class="card-header">
           <div>
             <span class="kicker">Theme</span>
-            <h2>${vip ? 'Pick a theme' : 'Current theme'}</h2>
+            <h2>${vip ? 'Pick a theme' : 'Chosen theme'}</h2>
           </div>
+          <span class="badge badge-pink">${s.themes.length} themes</span>
         </div>
         ${vip
-          ? `<div class="cats">${s.themes.map(c => `
+          ? `<div class="theme-grid">${s.themes.map(c => `
               <button type="button" class="btn cat${c.id === s.cat ? ' on' : ''}" data-a="cat" data-v="${c.id}" aria-pressed="${c.id === s.cat}" ${c.left ? '' : 'disabled'}>
-                <span class="cat-title"><span>${esc(c.n)}</span><span class="badge">${countLabel(c)}</span></span>
-                <span class="cat-desc">${esc(c.d)}</span>
+                <span class="cat-name">${esc(c.n)}</span>
+                <span class="cat-count">${c.left || 0}</span>
               </button>`).join('')}</div>`
-          : `<div class="theme-picked"><b>${esc(cat.n)}</b><span class="muted">${esc(cat.d)}</span></div>
-             <p class="muted">${esc(host.name)} chooses the theme.</p>`}
+          : ''}
+        <div class="theme-detail" id="theme-detail">
+          <div>
+            <strong>${esc(cat.n)}</strong>
+            <p class="muted">${esc(cat.d)}</p>
+          </div>
+          <span class="badge badge-green">${cat.left ? `${cat.left} fresh` : 'Played'}</span>
+        </div>
+        ${!vip ? `<p class="muted">${esc(host.name)} chooses the theme.</p>` : ''}
       </section>
 
       ${vip
-        ? `<button type="button" class="btn primary" data-a="start" ${s.players.length < 2 ? 'disabled' : ''}>Start game (${s.n || 6} questions)</button>
+        ? `<button type="button" class="btn primary" data-a="start" ${s.players.length < 2 ? 'disabled' : ''}>Start game (6 questions)</button>
            ${s.players.length < 2 ? '<p class="muted center">Waiting for at least 1 more player to join…</p>' : ''}`
         : `<p class="muted center">Waiting for <b>${esc(host.name)}</b> to start the game…</p>`}
       <button type="button" class="btn ghost" data-a="ask-leave">← Back to menu</button>`;
+    lastChipsHTML = $('chips')?.innerHTML || '';
     return;
   }
 
@@ -428,10 +511,11 @@ function renderScene(s, me) {
             <button type="button" class="btn primary" id="sb" data-a="lie">Submit lie</button>
           </section>`}
       </div>
-      <section class="card card-soft">
+      <section class="card card-gold">
         <span class="kicker">Players</span>
         <div class="chips" id="chips">${renderChips(s)}</div>
       </section>`;
+    lastChipsHTML = $('chips')?.innerHTML || '';
 
     if (!me.done) {
       const li = $('li');
@@ -460,10 +544,11 @@ function renderScene(s, me) {
             </div>
           </section>`}
       </div>
-      <section class="card card-soft">
+      <section class="card card-gold">
         <span class="kicker">Players</span>
         <div class="chips" id="chips">${renderChips(s)}</div>
       </section>`;
+    lastChipsHTML = $('chips')?.innerHTML || '';
     return;
   }
 
@@ -471,18 +556,23 @@ function renderScene(s, me) {
     const R = s.rev;
     if (R.gain) {
       main.innerHTML = `
-        <div class="center"><span class="kicker">Round ${s.i + 1} of ${s.n} · Results</span></div>
+        <div class="center"><span class="kicker stage-kicker">Round ${s.i + 1} of ${s.n} · Results</span></div>
         ${leaderboard(s.players, R.gain)}
         ${vip
-          ? `<button type="button" class="btn primary" data-a="next">${s.i + 1 === s.n ? 'See final standings' : 'Next question'}</button>`
-          : '<p class="muted center">Next question coming right up…</p>'}`;
+          ? `<button type="button" class="btn gold" data-a="next">${s.i + 1 === s.n ? 'See final standings' : 'Next question'}</button>`
+          : '<p class="stage-note center">Next question coming right up…</p>'}`;
       if (R.gain[pid]) A.win();
       window.scrollTo(0, 0);
       return;
     }
 
     if (!R.picks || $('picks')?.dataset.answer !== String(R.index)) {
+      const stepDots = Array.from({ length: R.count }, (_, idx) =>
+        `<span class="reveal-step ${idx < R.index ? 'done' : idx === R.index ? 'now' : ''}"></span>`
+      ).join('');
+
       main.innerHTML = `
+        <div class="reveal-steps" aria-label="Answer ${R.index + 1} of ${R.count}">${stepDots}</div>
         <section class="card question-card">
           <span class="kicker">Round ${s.i + 1} of ${s.n}</span>
           <h2 class="question-text">${q}</h2>
@@ -492,7 +582,9 @@ function renderScene(s, me) {
             <span class="kicker">Answer ${R.index + 1} of ${R.count}</span>
             <h2>${esc(R.text)}</h2>
           </div>
-          <div id="picks" data-answer="${R.index}"></div>
+          <div id="picks" data-answer="${R.index}">
+            <div class="suspense-bar">Revealing who picked this…</div>
+          </div>
         </section>`;
     }
 
@@ -503,21 +595,52 @@ function renderScene(s, me) {
         card.classList.toggle('wrong', !x.truth);
         card.classList.toggle('right', !!x.truth);
       }
-      const choosers = x.voters.length
-        ? `<div class="choosers">${x.voters.map(v => `<span class="voter-pill"><span class="chip-dot" style="--c:${v.color}"></span>${esc(v.name)}</span>`).join('')}</div>`
-        : '<span class="muted">Nobody picked this</span>';
-      const fooled = x.by ? x.voters.filter(v => v.name !== x.by).length : 0;
-      const note = x.truth
-        ? (x.voters.length ? `<p class="muted">Pickers earn <b>+${(500 * s.m).toLocaleString()}</b> points each</p>` : '')
-        : (fooled ? `<p class="muted"><b>${esc(x.by)}</b> earns <b>+${(fooled * 250 * s.m).toLocaleString()}</b> points</p>` : '');
 
-      $('picks').innerHTML = `<div class="picks">
-        <div class="meta-row">
-          ${choosers}
-          <span class="verdict-pill ${x.truth ? 'truth' : 'lie'}">${x.truth ? '✓ The truth' : `Lied by ${esc(x.by || 'the house')}`}</span>
-        </div>
-        ${note}
-      </div>`;
+      const authorPlayer = x.by ? s.players.find(p => p.name === x.by) : null;
+      const fooledVoters = x.by ? x.voters.filter(v => v.name !== x.by) : [];
+      const pts = x.truth ? 500 * s.m : fooledVoters.length * 250 * s.m;
+
+      let bannerHTML = '';
+      if (x.truth) {
+        bannerHTML = `<div class="verdict-banner truth">
+          <div class="verdict-author">✓ THE TRUTH</div>
+          ${x.voters.length ? `<span class="verdict-pts">+${(500 * s.m).toLocaleString()} each</span>` : ''}
+        </div>`;
+      } else {
+        bannerHTML = `<div class="verdict-banner lie">
+          <div class="verdict-author">
+            ${authorPlayer ? `<span class="chip-dot" style="--c:${authorPlayer.color}"></span>` : ''}
+            <span>🎭 Lied by ${esc(x.by || 'the house')}</span>
+          </div>
+          ${pts > 0 ? `<span class="verdict-pts">${esc(x.by)} +${pts.toLocaleString()}</span>` : '<span class="badge">0 fooled</span>'}
+        </div>`;
+      }
+
+      let caughtHTML = '';
+      if (x.voters.length) {
+        const pills = x.voters.map(v => {
+          const isSelf = !x.truth && v.name === x.by;
+          const tag = x.truth
+            ? '<span class="caught-tag smart">Nailed it</span>'
+            : isSelf
+              ? '<span class="caught-tag self">Own lie</span>'
+              : '<span class="caught-tag fooled">Got caught!</span>';
+          return `<span class="caught-pill" style="--c:${v.color}">
+            <span class="chip-dot" style="--c:${v.color}"></span>
+            <span>${esc(v.name)}</span>
+            ${tag}
+          </span>`;
+        }).join('');
+
+        caughtHTML = `<div class="caught-box">
+          <span class="kicker">${x.truth ? 'Who spotted it' : 'Who got caught'}</span>
+          <div class="caught-grid">${pills}</div>
+        </div>`;
+      } else {
+        caughtHTML = `<p class="muted center">${x.truth ? 'Nobody spotted the truth!' : 'Nobody fell for this lie!'}</p>`;
+      }
+
+      $('picks').innerHTML = `<div class="picks">${bannerHTML}${caughtHTML}</div>`;
       x.truth ? A.truth() : A.stamp();
     } else {
       A.pop();
@@ -550,14 +673,14 @@ function renderScene(s, me) {
       ${mostFooled ? `
         <section class="card award">
           <span class="kicker">Best bluff${bluffers.length > 1 ? ' · Tie' : ''}</span>
-          <h2>${names(bluffers)}</h2>
-          <p class="muted">Earned <b>${mostFooled}</b> ${mostFooled === 1 ? 'vote' : 'votes'} on their lies${bluffers.length > 1 ? ' each' : ''}.</p>
+          <h2>🎭 ${names(bluffers)}</h2>
+          <p class="muted">Fooled other players <b>${mostFooled}</b> ${mostFooled === 1 ? 'time' : 'times'}${bluffers.length > 1 ? ' each' : ''}.</p>
         </section>` : ''}
-      ${!fresh ? '<p class="muted center">You’ve played every question in this room.</p>' : ''}
-      ${fresh && !vip ? '<p class="muted center">Waiting for the host to start another game, or return to the menu.</p>' : ''}
+      ${!fresh ? '<p class="stage-note center">You’ve played every question in this room.</p>' : ''}
+      ${fresh && !vip ? '<p class="stage-note center">Waiting for the host to start another game, or return to the menu.</p>' : ''}
       <div class="actions-grid">
-        <button type="button" class="btn" data-a="ask-leave">Back to menu</button>
-        ${fresh && vip ? '<button type="button" class="btn primary" data-a="rematch">Play again (lobby)</button>' : ''}
+        <button type="button" class="btn ghost" data-a="ask-leave">Back to menu</button>
+        ${fresh && vip ? '<button type="button" class="btn gold" data-a="rematch">Play again (lobby)</button>' : ''}
       </div>`;
     window.scrollTo(0, 0);
   }
@@ -633,7 +756,17 @@ document.addEventListener('click', async e => {
   else if (a === 'clear-invite') { clearInviteParam(); home('join'); }
   else if (a === 'create') login('host', btn);
   else if (a === 'enter') login('join', btn);
-  else if (a === 'cat') api('setcat', { code, pid, cat: v });
+  else if (a === 'cat') {
+    if (state && state.cat !== v) {
+      pendingCat = v;
+      catLockUntil = Date.now() + 2500;
+      state.cat = v;
+      lastKey = sceneKey(state);
+      updateLobbyThemeUI(v);
+      A.pop();
+      api('setcat', { code, pid, cat: v });
+    }
+  }
   else if (a === 'copy' || a === 'copy-header') {
     const ok = await copyText(inviteUrl(code));
     toast(ok ? 'Invite link copied!' : 'Tap the link box to copy');
