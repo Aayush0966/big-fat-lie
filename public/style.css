@@ -1340,6 +1340,9 @@ input:disabled { background: #f1e6cc; color: var(--muted); }
 @media (orientation: landscape) and (max-height: 500px) {
   .chrome { position: relative; }
   .dock { position: static; background: none; }
+  .code-tiles { max-width: 360px; margin: 0 auto; }
+  .code-tiles i { aspect-ratio: auto; height: 72px; font-size: 2.4rem; }
+  .hero-art { width: 150px; }
 }
 
 /* ==========================================================
