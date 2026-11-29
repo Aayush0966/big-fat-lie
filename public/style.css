@@ -483,13 +483,13 @@ input:disabled { background: #f1e6cc; color: var(--muted); }
   padding-top: 4px;
 }
 
-.hero-art { position: relative; width: min(54vw, 220px); margin-bottom: 4px; }
+.hero-art { position: relative; width: min(92vw, 560px); margin-bottom: 4px; }
 
 .mascot {
-  width: 100%;
+  width: min(100%, 560px);
   height: auto;
-  aspect-ratio: 1;
-  border-radius: 30%;
+  aspect-ratio: 3 / 2;
+  border-radius: 24px;
   border: 4px solid var(--ink);
   box-shadow: 0 8px 0 var(--ink);
   transform: rotate(-5deg);

@@ -469,7 +469,7 @@ function home(view) {
     main.innerHTML = `
       <section class="hero">
         <div class="hero-art">
-          <img class="mascot" src="/mascot.webp" width="480" height="480" alt="The Big Fat Lie mascot: a grinning yellow bean with a very long nose, holding a playing card">
+          <img class="mascot" src="/cover.webp" width="960" height="640" alt="Big Fat Lie cover art: a Pinocchio-like boy with a long nose and feathered hat holding two cards, on red">
         </div>
         <h1 class="wordmark" aria-label="Big Fat Lie"><span>Big Fat</span><span>Lie</span></h1>
         <p class="hero-sub">Make up a fake answer to a weird true fact. Spot the real one. Fool your friends.</p>
