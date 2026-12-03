@@ -22,7 +22,6 @@ let lastTickSec = -1;
 let seenPlayers = new Set();
 let toastTimer = null;
 let pollTimer = null;
-let pollInFlight = false;
 let pollFails = 0;
 let busy = false;
 let pendingCat = null;
@@ -543,7 +542,7 @@ function home(view) {
 
 function resetToMenu(message) {
   if (boardAnimCleanup) { boardAnimCleanup(); boardAnimCleanup = null; }
-  clearInterval(pollTimer);
+  clearTimeout(pollTimer);
   window.pollNow = null;
   sessionStorage.removeItem('pid');
   sessionStorage.removeItem('code');
@@ -559,33 +558,60 @@ function resetToMenu(message) {
 }
 
 function connect() {
-  clearInterval(pollTimer);
+  clearTimeout(pollTimer);
   pollFails = 0;
   saveSession();
   keepAwake(true);
-  const poll = async () => {
-    if (pollInFlight || !code) return;
-    pollInFlight = true;
+  const roomCode = code;
+  const playerId = pid;
+  const MIN_POLL_MS = 2000;
+  let lastPollAt = -Infinity;
+  let inFlight = false;
+  let requestedAgain = false;
+
+  const active = () => window.pollNow === wake && code === roomCode && pid === playerId;
+  const visible = () => document.visibilityState === 'visible';
+
+  function schedule(delay) {
+    if (!active() || !visible()) return;
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(poll, Math.max(delay, MIN_POLL_MS - (performance.now() - lastPollAt), 0));
+  }
+
+  function wake() {
+    if (inFlight) requestedAgain = true;
+    else schedule(0);
+  }
+
+  async function poll() {
+    if (!active() || !visible() || inFlight) return;
+    inFlight = true;
+    requestedAgain = false;
+    lastPollAt = performance.now();
     try {
-      const r = await fetch(`/api/state?code=${encodeURIComponent(code)}&pid=${encodeURIComponent(pid)}`, { cache: 'no-store' });
+      const r = await fetch(`/api/state?code=${encodeURIComponent(roomCode)}&pid=${encodeURIComponent(playerId)}`, { cache: 'no-store' });
+      if (!active()) return;
       if (r.status === 404) {
         resetToMenu('That game has ended.');
         return;
       }
-      if (r.ok) {
-        pollFails = 0;
-        $('net').hidden = true;
-        onState(await r.json());
-      } else throw new Error();
+      if (!r.ok) throw new Error();
+      const next = await r.json();
+      if (!active()) return;
+      pollFails = 0;
+      $('net').hidden = true;
+      onState(next);
     } catch {
-      if (++pollFails >= 3) $('net').hidden = false;
+      if (active() && ++pollFails >= 3) $('net').hidden = false;
     } finally {
-      pollInFlight = false;
+      inFlight = false;
+      // The final screen remains a rematch lobby; check for the host less often.
+      if (active()) schedule(requestedAgain ? 0 : state?.phase === 'final' ? 10000 : MIN_POLL_MS);
     }
-  };
-  window.pollNow = poll;
-  poll();
-  pollTimer = setInterval(poll, 1000);
+  }
+
+  window.pollNow = wake;
+  wake();
 }
 
 function lockedInHTML(title, s, authorMode) {
@@ -1317,7 +1343,11 @@ document.addEventListener('keydown', e => {
 
 // Phones pause timers in the background; catch up the moment the page is back.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !pid || !code) return;
+  if (document.visibilityState !== 'visible') {
+    clearTimeout(pollTimer);
+    return;
+  }
+  if (!pid || !code) return;
   window.pollNow && window.pollNow();
   keepAwake(true);
 });
