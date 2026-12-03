@@ -3,15 +3,23 @@ A Fibbage-style bluffing game. No dependencies.
 
 ## Deploy on Vercel
 The game runs on Vercel as static files in `public/` plus serverless functions
-in `api/`. Rooms are stored in Upstash Redis so any serverless instance can
-serve any player, and clients poll `/api/state` once a second. Phase deadlines
-are stored as timestamps and advanced lazily on each request — no long-running
-server, timers, or in-memory state.
+in `api/`. Connect the **same Upstash Redis database** used by the other
+party games. Rooms use `bfl:room:<code>` and expire three hours after the
+last write. Clients poll `/api/state` no more than once every two seconds,
+pause when hidden, and check the final screen every ten seconds for rematches.
+Phase deadlines advance lazily on requests; the usual state read costs one
+Redis GET and only due transitions take a write lock. If another update
+holds the lock too long, the request fails rather than overwriting newer data.
 
-One-time setup on Vercel: open the project → Storage → Create Database →
-Upstash Redis → connect it to this project. That sets
-`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` automatically;
-redeploy once and multiplayer works.
+Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel (or
+`KV_REST_API_URL` and `KV_REST_API_TOKEN` as fallbacks). Credentials belong in
+server environment variables, never public client code. Big Fat Lie requires
+Redis credentials to host rooms, including locally.
+
+The [Upstash free tier](https://upstash.com/pricing/redis) shares 500K monthly
+commands, 250 MB of data, and 10 GB of monthly bandwidth across these games.
+[Free databases archive after at least 30 inactive days](https://upstash.com/docs/redis/help/faq);
+one Redis request every few weeks keeps an otherwise idle database active.
 
 Optional: add `GEMINI_API_KEY` in Vercel Project Settings → Environment
 Variables to enable Custom AI Themes in the lobby (uses `gemini-2.5-flash`
