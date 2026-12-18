@@ -1,6 +1,19 @@
 {
   "name": "big-fat-lie",
   "version": "1.0.0",
+  "description": "A Fibbage-style bluffing party game: write a believable lie, spot the truth, fool your friends.",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://big-fat-lie-wine.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aayush0966/big-fat-lie.git"
+  },
+  "author": "Aayush Budhathoki (https://github.com/Aayush0966)",
+  "scripts": {
+    "dev": "npx vercel dev",
+    "check": "node --check lib/*.js api/*.js public/*.js"
+  },
   "engines": {
     "node": ">=18"
   }
