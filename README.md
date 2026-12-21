@@ -3,6 +3,8 @@
 
 # Big Fat Lie
 
+**Live:** https://bigfatlie.lowkeybuilds.dev
+
 A Fibbage-style bluffing game for 2 to 8 friends. Write a lie good enough to fool<br />
 everyone, then find the truth hiding among theirs.
 
