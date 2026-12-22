@@ -12,6 +12,7 @@ const main = $('main');
 const modalBackdrop = $('modal-backdrop');
 
 let pid = sessionStorage.pid;
+let playerKey = sessionStorage.playerKey;
 let code = sessionStorage.code;
 let state = null;
 let clockOffset = 0;
@@ -121,15 +122,30 @@ const store = {
 const savedName = () => store.get('bfl_name');
 const saveName = name => store.set('bfl_name', name);
 
+// Take a seat in a room: `pid` is public, `playerKey` proves the seat is ours.
+function takeSeat(saved) {
+  pid = sessionStorage.pid = saved.pid;
+  playerKey = sessionStorage.playerKey = saved.playerKey;
+  code = sessionStorage.code = saved.code;
+}
+
+// What every in-room request sends to identify the player.
+const seat = () => ({ code, pid, key: playerKey });
+
+function leaveSeat() {
+  ['pid', 'playerKey', 'code'].forEach(k => sessionStorage.removeItem(k));
+  pid = playerKey = code = null;
+}
+
 // Remember the room on this device so a closed tab or a phone that dropped
 // the page can get back in.
 function saveSession() {
-  store.set('bfl_session', JSON.stringify({ pid, code, t: Date.now() }));
+  store.set('bfl_session', JSON.stringify({ pid, playerKey, code, t: Date.now() }));
 }
 function loadSession() {
   try {
     const s = JSON.parse(store.get('bfl_session', 'null'));
-    if (s && s.pid && s.code && Date.now() - s.t < SESSION_TTL) return s;
+    if (s && s.pid && s.playerKey && s.code && Date.now() - s.t < SESSION_TTL) return s;
   } catch {}
   return null;
 }
@@ -153,9 +169,9 @@ function rememberPrompt(prompt) {
 
 function syncMuteBtn() {
   const b = $('mu');
-  b.classList.toggle('off', !A.on);
-  b.setAttribute('aria-pressed', String(A.on));
-  b.setAttribute('aria-label', A.on ? 'Sound on. Tap to mute' : 'Sound off. Tap to unmute');
+  b.classList.toggle('off', !sound.on);
+  b.setAttribute('aria-pressed', String(sound.on));
+  b.setAttribute('aria-label', sound.on ? 'Sound on. Tap to mute' : 'Sound off. Tap to unmute');
 }
 
 async function keepAwake(on) {
@@ -544,12 +560,9 @@ function resetToMenu(message) {
   if (boardAnimCleanup) { boardAnimCleanup(); boardAnimCleanup = null; }
   clearTimeout(pollTimer);
   window.pollNow = null;
-  sessionStorage.removeItem('pid');
-  sessionStorage.removeItem('code');
   clearSession();
-  pid = null;
-  code = null;
-  A.stop();
+  leaveSeat();
+  sound.stop();
   keepAwake(false);
   clearInviteParam();
   closeLeaveModal();
@@ -589,7 +602,10 @@ function connect() {
     requestedAgain = false;
     lastPollAt = performance.now();
     try {
-      const r = await fetch(`/api/state?code=${encodeURIComponent(roomCode)}&pid=${encodeURIComponent(playerId)}`, { cache: 'no-store' });
+      const r = await fetch(`/api/state?code=${encodeURIComponent(roomCode)}&pid=${encodeURIComponent(playerId)}`, {
+        cache: 'no-store',
+        headers: { 'X-Player-Key': playerKey },
+      });
       if (!active()) return;
       if (r.status === 404) {
         resetToMenu('That game has ended.');
@@ -839,7 +855,7 @@ function renderLobby(s, vip) {
 }
 
 function renderHijack(s) {
-  A.ding();
+  sound.ding();
   if (s.isAuthor) {
     main.innerHTML = `
       <section class="panel secret">
@@ -893,7 +909,7 @@ function renderHijack(s) {
 function renderWrite(s, me) {
   if (!s.isHijacked) rememberPrompt(s.q);
   useBoost = false;
-  A.ding();
+  sound.ding();
   main.innerHTML = `
     <p class="hurry" id="hurry-pill" ${s.hurry ? '' : 'hidden'}>${icon.bolt}Hurry, everyone else is done</p>
     ${questionCard(s)}
@@ -923,7 +939,7 @@ function renderWrite(s, me) {
 
 function renderVote(s, me) {
   useBoost = false;
-  A.ding();
+  sound.ding();
   main.innerHTML = `
     <p class="hurry" id="hurry-pill" ${s.hurry ? '' : 'hidden'}>${icon.bolt}Hurry, last vote</p>
     ${questionCard(s, { compact: true })}
@@ -971,7 +987,7 @@ function renderReveal(s, vip) {
           ? `<button type="button" class="btn btn-gold btn-xl" data-a="next">${isLast ? 'See who won' : 'Next question'}</button>`
           : `<p class="dock-wait"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>${isLast ? 'Final results coming up' : 'Next question coming up'}</p>`}
       </div>`;
-    if (myGain) A.win();
+    if (myGain) sound.win();
     animateStandings(s.players, R.gain, R.boosted);
     return;
   }
@@ -993,7 +1009,7 @@ function renderReveal(s, vip) {
       <div id="rest-lies"></div>`;
   }
 
-  if (!R.picks) { A.pop(); return; }
+  if (!R.picks) { sound.pop(); return; }
 
   const x = R.picks;
   const truthBase = R.truthBase || 500 * s.m;
@@ -1018,7 +1034,7 @@ function renderReveal(s, vip) {
       </section>`;
   }
   vib(x.truth ? [30, 40, 30] : 60);
-  x.truth ? A.truth() : A.stamp();
+  x.truth ? sound.truth() : sound.stamp();
 }
 
 function renderFinal(s, vip) {
@@ -1032,8 +1048,8 @@ function renderFinal(s, vip) {
   const fresh = s.themes.find(t => t.id === 'mix').left || (s.custom && s.custom.left);
   const iWon = winners.some(w => w.id === pid);
 
-  A.stop();
-  A.fan();
+  sound.stop();
+  sound.fan();
   confetti();
   vib([60, 50, 60, 50, 120]);
 
@@ -1136,12 +1152,11 @@ async function login(action, btn) {
     return showErr(r.err);
   }
 
-  pid = sessionStorage.pid = r.pid;
-  code = sessionStorage.code = r.code;
+  takeSeat({ pid: r.pid, playerKey: r.key, code: r.code });
   clearInviteParam();
   document.activeElement?.blur?.();
-  A.pop();
-  if (action === 'host') A.music();
+  sound.pop();
+  if (action === 'host') sound.music();
   connect();
 }
 
@@ -1161,11 +1176,11 @@ document.addEventListener('click', async e => {
   const btn = e.target.closest('[data-a]');
   if (!btn || btn.disabled) return;
 
-  A.unlock();
+  sound.unlock();
   const a = btn.dataset.a;
   const v = btn.dataset.v;
 
-  if (a === 'mute') { A.toggle(); syncMuteBtn(); }
+  if (a === 'mute') { sound.toggle(); syncMuteBtn(); }
   else if (a === 'host' || a === 'join') home(a);
   else if (a === 'back') { clearInviteParam(); home('start'); }
   else if (a === 'clear-invite') { clearInviteParam(); home('join'); }
@@ -1174,8 +1189,7 @@ document.addEventListener('click', async e => {
   else if (a === 'rejoin') {
     const prev = loadSession();
     if (!prev) return home('start');
-    pid = sessionStorage.pid = prev.pid;
-    code = sessionStorage.code = prev.code;
+    takeSeat(prev);
     btn.disabled = true;
     connect();
   }
@@ -1193,9 +1207,9 @@ document.addEventListener('click', async e => {
       state.cat = v;
       lastKey = sceneKey(state);
       updateLobbyThemeUI(v);
-      A.pop();
+      sound.pop();
       vib(10);
-      api('setcat', { code, pid, cat: v });
+      api('setcat', { ...seat(), cat: v });
     }
   }
   else if (a === 'customcat') {
@@ -1212,7 +1226,7 @@ document.addEventListener('click', async e => {
     btn.disabled = true;
     btn.classList.add('loading');
     btn.textContent = 'Making…';
-    const r = await api('customcat', { code, pid, topic });
+    const r = await api('customcat', { ...seat(), topic });
     busy = false;
     if (btn.isConnected) {
       btn.disabled = false;
@@ -1224,14 +1238,14 @@ document.addEventListener('click', async e => {
       else toast(r.err);
       return;
     }
-    A.ding();
+    sound.ding();
     toast(`Made ${r.count} questions about “${r.topic}”`);
   }
   else if (a === 'toggle-boost') {
     useBoost = !useBoost;
     btn.classList.toggle('on', useBoost);
     btn.setAttribute('aria-checked', String(useBoost));
-    A.pop();
+    sound.pop();
     vib(15);
   }
   else if (a === 'copy' || a === 'copy-header') {
@@ -1250,8 +1264,8 @@ document.addEventListener('click', async e => {
     if (busy) return;
     busy = true;
     btn.disabled = true;
-    A.ding();
-    const r = await api('start', { code, pid });
+    sound.ding();
+    const r = await api('start', seat());
     busy = false;
     if (r.err) { btn.disabled = false; toast(r.err); }
   }
@@ -1259,7 +1273,7 @@ document.addEventListener('click', async e => {
     if (busy) return;
     busy = true;
     btn.disabled = true;
-    const r = await api(a, { code, pid });
+    const r = await api(a, seat());
     busy = false;
     if (r.err) { btn.disabled = false; toast(r.err); }
   }
@@ -1279,10 +1293,10 @@ document.addEventListener('click', async e => {
     if (busy) return;
     busy = true;
     btn.disabled = true;
-    const r = await api('finale', { code, pid, prompt: $('fp')?.value, answer: $('fa')?.value });
+    const r = await api('finale', { ...seat(), prompt: $('fp')?.value, answer: $('fa')?.value });
     busy = false;
     if (r.err) { btn.disabled = false; return showErr(r.err); }
-    A.ding();
+    sound.ding();
   }
   else if (a === 'lie') {
     if (busy) return;
@@ -1290,11 +1304,11 @@ document.addEventListener('click', async e => {
     if (!li.value.trim()) { li.focus(); return showErr('Write a lie first.'); }
     busy = true;
     btn.disabled = true;
-    const r = await api('lie', { code, pid, text: li.value });
+    const r = await api('lie', { ...seat(), text: li.value });
     busy = false;
     if (r.err) { btn.disabled = false; return showErr(r.err); }
     li.blur();
-    A.pop();
+    sound.pop();
     vib(20);
   }
   else if (a === 'vote') {
@@ -1306,21 +1320,21 @@ document.addEventListener('click', async e => {
     });
     const boostBtn = $('boost-btn');
     if (boostBtn) boostBtn.disabled = true;
-    const r = await api('vote', { code, pid, opt: +v, boost: useBoost });
+    const r = await api('vote', { ...seat(), opt: +v, boost: useBoost });
     busy = false;
     if (r.err) {
       document.querySelectorAll('.opt:not(.mine)').forEach(x => { x.disabled = false; x.classList.remove('picked'); });
       if (boostBtn) boostBtn.disabled = false;
       return toast(r.err);
     }
-    A.ding();
+    sound.ding();
     vib(40);
   }
   else if (a === 'ask-leave') openLeaveModal();
   else if (a === 'cancel-leave') closeLeaveModal();
   else if (a === 'confirm-leave') {
     btn.disabled = true;
-    await api('leave', { code, pid });
+    await api('leave', seat());
     btn.disabled = false;
     resetToMenu('You left the game.');
   }
@@ -1371,7 +1385,7 @@ setInterval(() => {
   $('timer-arc').style.strokeDashoffset = `${ARC * (1 - frac)}`;
   t.classList.toggle('hot', sec <= 10);
   t.setAttribute('aria-label', `${sec} seconds left`);
-  if (sec <= 5 && sec > 0 && sec !== lastTickSec) { A.tick(); }
+  if (sec <= 5 && sec > 0 && sec !== lastTickSec) { sound.tick(); }
   lastTickSec = sec;
 }, 200);
 
@@ -1379,13 +1393,12 @@ setInterval(() => {
 
 syncMuteBtn();
 const initialInvite = getInviteParam();
-if (!pid || !code) {
+if (!pid || !playerKey || !code) {
   // A dropped tab can come back in through the saved session if it matches the link.
   const prev = loadSession();
   if (prev && initialInvite && prev.code === initialInvite) {
-    pid = sessionStorage.pid = prev.pid;
-    code = sessionStorage.code = prev.code;
+    takeSeat(prev);
   }
 }
-if (pid && code && (!initialInvite || initialInvite === code)) connect();
+if (pid && playerKey && code && (!initialInvite || initialInvite === code)) connect();
 else home();

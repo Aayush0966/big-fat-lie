@@ -1,13 +1,97 @@
-const A=(()=>{let c,m,on=true,mi,want=0;try{on=localStorage.snd!='0'}catch(_){}
-const cx=()=>{if(!c){c=new(window.AudioContext||window.webkitAudioContext)();m=c.createGain();m.connect(c.destination)}return c};
-const t=(f,d,ty='square',v=.07,s=0,e)=>{if(!on)return;try{const x=cx(),o=x.createOscillator(),g=x.createGain(),T=x.currentTime+s;o.type=ty;o.frequency.setValueAtTime(f,T);e&&o.frequency.exponentialRampToValueAtTime(e,T+d);g.gain.setValueAtTime(v,T);g.gain.exponentialRampToValueAtTime(.0001,T+d);o.connect(g);g.connect(m);o.start(T);o.stop(T+d)}catch(_){}};
-const arp=(n,d,ty,v)=>n.forEach((f,i)=>t(f,d*1.6,ty,v,i*d));
-const run=()=>{clearInterval(mi);if(!on||!want)return;let k=0;const L=[110,110,165,110,147,110,165,196];
- mi=setInterval(()=>{const f=L[k++%8];t(f,.2,'triangle',.05);if(k%2)t(f*4,.04,'square',.012)},230)};
-return{unlock(){try{const x=cx();if(x.state!='running')x.resume()}catch(_){}},
-pop:()=>t(520,.12,'sine',.12,0,900),tick:()=>t(1200,.04,'square',.04),ding:()=>arp([660,990],.09,'triangle',.12),
-stamp:()=>{t(110,.25,'sawtooth',.15,0,40);t(1800,.05,'square',.05)},win:()=>arp([523,659,784,1047],.08,'triangle',.13),
-buzz:()=>t(160,.4,'sawtooth',.09,0,70),truth:()=>arp([392,523,659,784,1047],.09,'triangle',.14),
-fan:()=>arp([392,392,523,659,784,659,784,1047],.13,'square',.08),
-music(){want=1;run()},stop(){want=0;clearInterval(mi)},
-toggle(){on=!on;try{localStorage.snd=on?1:0}catch(_){}if(on){run();t(520,.12,'sine',.12,0,900)}else clearInterval(mi);return on},get on(){return on}}})();
+// Sound effects and background music, synthesised with Web Audio (no files).
+const sound = (() => {
+  const MUTE_KEY = 'snd';
+  const BASS_LINE = [110, 110, 165, 110, 147, 110, 165, 196];
+  const BEAT_MS = 230;
+
+  let context = null;
+  let output = null;
+  let musicTimer = null;
+  let musicWanted = false;
+  let enabled = true;
+  try { enabled = localStorage[MUTE_KEY] !== '0'; } catch {}
+
+  function getContext() {
+    if (!context) {
+      context = new (window.AudioContext || window.webkitAudioContext)();
+      output = context.createGain();
+      output.connect(context.destination);
+    }
+    return context;
+  }
+
+  // One note that fades out. `slideTo` bends the pitch over its length.
+  function tone(frequency, seconds, { type = 'square', volume = 0.07, delay = 0, slideTo } = {}) {
+    if (!enabled) return;
+    try {
+      const ctx = getContext();
+      const start = ctx.currentTime + delay;
+      const end = start + seconds;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, end);
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      oscillator.connect(gain);
+      gain.connect(output);
+      oscillator.start(start);
+      oscillator.stop(end);
+    } catch {} // Audio is optional: a browser that blocks it still plays the game.
+  }
+
+  const arpeggio = (notes, step, options) =>
+    notes.forEach((frequency, i) => tone(frequency, step * 1.6, { ...options, delay: i * step }));
+
+  function playMusic() {
+    clearInterval(musicTimer);
+    if (!enabled || !musicWanted) return;
+    let beat = 0;
+    musicTimer = setInterval(() => {
+      const frequency = BASS_LINE[beat % BASS_LINE.length];
+      beat++;
+      tone(frequency, 0.2, { type: 'triangle', volume: 0.05 });
+      if (beat % 2) tone(frequency * 4, 0.04, { volume: 0.012 });
+    }, BEAT_MS);
+  }
+
+  const pop = () => tone(520, 0.12, { type: 'sine', volume: 0.12, slideTo: 900 });
+
+  return {
+    get on() { return enabled; },
+
+    // Browsers only allow audio after a tap, so every tap calls this.
+    unlock() {
+      try {
+        const ctx = getContext();
+        if (ctx.state !== 'running') ctx.resume();
+      } catch {}
+    },
+    toggle() {
+      enabled = !enabled;
+      try { localStorage[MUTE_KEY] = enabled ? '1' : '0'; } catch {}
+      if (enabled) {
+        playMusic();
+        pop();
+      } else {
+        clearInterval(musicTimer);
+      }
+      return enabled;
+    },
+
+    music() { musicWanted = true; playMusic(); },
+    stop() { musicWanted = false; clearInterval(musicTimer); },
+
+    pop,
+    tick: () => tone(1200, 0.04, { volume: 0.04 }),
+    ding: () => arpeggio([660, 990], 0.09, { type: 'triangle', volume: 0.12 }),
+    win: () => arpeggio([523, 659, 784, 1047], 0.08, { type: 'triangle', volume: 0.13 }),
+    truth: () => arpeggio([392, 523, 659, 784, 1047], 0.09, { type: 'triangle', volume: 0.14 }),
+    fan: () => arpeggio([392, 392, 523, 659, 784, 659, 784, 1047], 0.13, { volume: 0.08 }),
+    stamp() {
+      tone(110, 0.25, { type: 'sawtooth', volume: 0.15, slideTo: 40 });
+      tone(1800, 0.05, { volume: 0.05 });
+    },
+  };
+})();
